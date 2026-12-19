@@ -40,6 +40,19 @@ python demo.py --ast      # same, and print the AST of rule 'cardiac_arrest'
 
 The demo recreates `demo.db` (SQLite) in the project folder on every run.
 
+Agent from Python (the CLI arrives in M6):
+
+```python
+from agent.agent import DispatchAgent, format_report
+from dsl.db import init_db
+from dsl.engine import DispatchEngine
+
+init_db("demo.db")
+agent = DispatchAgent(DispatchEngine.from_file("rules/dispatch_rules.edl", "demo.db"))
+print(format_report(agent.handle(
+    "Fire on the 14th floor of a building in Blue Area, 2 people injured and one trapped")))
+```
+
 ## Checks (definition of done, PROJECT_SPEC.md §0)
 
 ```
@@ -59,7 +72,11 @@ python -m black --check . # formatting
 - `dsl/interpreter.py` — evaluation → dispatch plan
 - `dsl/executor.py`, `dsl/db.py` — transactional execution on SQLite
 - `dsl/engine.py` — facade: load + validate rules, dispatch incidents
-- `tests/` — pytest suite
+- `agent/incident.py` — `Incident` ADT (the facts the engine sees)
+- `agent/gazetteer.py` — place names and sectors → coordinates
+- `agent/extractor.py` — `RuleBasedExtractor`: plain English → incident fields + evidence spans
+- `agent/agent.py` — the agent loop and the dispatch report
+- `tests/` — pytest suite (each file starts with its partition table)
 
 Regex in rules: `WHEN incident.description MATCHES "(gas|chemical).{0,15}(leak|spill)"` does a case-insensitive regular-expression search of a text field (rule 11, `hazmat_spill`). The validator rejects `MATCHES` on non-text fields and invalid or over-long (> 200 chars) patterns.
 
