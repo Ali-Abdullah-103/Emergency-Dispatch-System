@@ -8,7 +8,7 @@ Milestones from PROJECT_SPEC.md §14. One milestone at a time; stop and report a
 | M2 | `Incident` ADT, gazetteer, `RuleBasedExtractor`, agent loop | ✅ done (2026-12-19) |
 | M3 | ANTLR grammar, visitor, error listener | ✅ done (2026-12-19) |
 | M4 | Pending queue, `incident_hospital`, discharge, event bus, frozen plan/result | ✅ done (2026-12-19) |
-| M5 | Dispatcher, unsafe executor, race lab | ⬜ |
+| M5 | Dispatcher, unsafe executor, race lab | ✅ done (2026-12-19) |
 | M6 | CLI | ⬜ |
 | M7 | FastAPI backend + WebSocket | ⬜ |
 | M8 | Frontend pages 1–3 | ⬜ |
@@ -17,6 +17,42 @@ Milestones from PROJECT_SPEC.md §14. One milestone at a time; stop and report a
 | M11 | Rule-authoring assistant | ⬜ |
 | M12 | Docs | ⬜ |
 | M13 | DFA lexer (optional) | ⬜ |
+
+---
+
+## M5 — Dispatcher, unsafe executor, race lab
+
+**Done**
+- Tests first: `tests/test_dispatcher.py`, `tests/test_unsafe_executor.py`, `tests/test_race_lab.py`, and a `--race` case in `tests/test_demo.py`, each with its partition table.
+- `runtime/dispatcher.py`: the two concurrency models of §6.8.
+  - Message passing: `Dispatcher` takes incidents on a `queue.Queue`; N workers dispatch them and put a `DispatchOutcome` on a result queue. One sentinel per worker shuts them down after the queued work. Errors are reported in the outcome and the worker carries on.
+  - Shared memory: `run_shared_memory`, where N threads call `dispatch()` directly.
+  - Both take any `facts -> result` function, so the race lab runs either executor under either model.
+- `runtime/unsafe_executor.py`: the same steps as `dsl.executor.dispatch`, but select, then sleep, then an unconditional UPDATE, with no transaction (D30).
+  - It runs only on a database that is in the temporary folder, was prepared by `prepare_unsafe_db` (unique index dropped, `PRAGMA user_version` mark) and has no unique index. Anything else raises `UnsafeDatabaseRefused`.
+  - `dsl/executor.py` and `dsl/db.py` are unchanged.
+- `runtime/race_lab.py`: `run(threads, incidents, fleet_size, executor, model, seed) -> RaceReport`.
+  - Each run creates a fresh temporary database (`edl-race-*`) with the lab fleet (D28) and deletes it afterwards.
+  - Claims are logged through the run's own `EventBus` (`unit_assigned` / `unit_released`), and `find_conflicts` applies the §6.8 rule (D29).
+  - `db_double_assignments` counts the same thing from the database, as a cross-check.
+- `demo.py --race`: runs the unsafe executor, then the safe one, with the default settings, and prints both reports. It uses only temporary databases.
+
+**Race results** (default settings: 8 threads, 40 incidents, fleet 12, unsafe sleep 5 ms)
+- **Unsafe executor:** conflicts in 18 of 20 runs (seeds 0–19), under both models. Shared memory: 55 conflicts, message passing: 47. The claim log equalled the database count in every run. A two-thread test with a 200 ms window reproduces the race deterministically (both threads get AMB-03).
+- **Safe executor:** 0 conflicts and 0 database double assignments in 1000 runs (`test_safe_has_zero_conflicts_over_1000_runs`, slow, seeds 0–999, alternating models).
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `bash scripts/check.sh --slow` | All checks passed |
+| `python -m pytest -m "not slow"` | 469 passed (407 from M4 + 62 new), no warnings |
+| `python -m pytest -m slow` | 1 passed (1000 safe runs, 8 min 24 s) |
+| Coverage | `runtime/` 93–100 % per module (dispatcher 98 %, race_lab 93 %, unsafe_executor 95 %), total 93 % |
+| `python -m mypy` | Success: no issues found in 43 source files |
+| `python -m black --check .` | 38 files unchanged |
+
+No new bugs were found in M5.
 
 ---
 
@@ -175,6 +211,11 @@ Milestones from PROJECT_SPEC.md §14. One milestone at a time; stop and report a
 - **D24 (M4) — `fired_rules` is a tuple** (team decision). §9 makes `DispatchPlan` immutable, and a tuple never equals a list. So two original assertions in `tests/test_dsl.py` (lines 249 and 310), and three in `tests/test_agent.py`, now compare with tuples. The expected rules are the same.
 - **D25 (M4) — Radius of a queued request:** the plan's FALLBACK radius if one is set, else its WITHIN radius (team decision). This is the widest radius the rules allow for that incident.
 - **D26 (M4) — Queue order and timestamps.** `created_at` is stored with milliseconds. Ties are broken by the autoincrement id, which follows insertion order because inserts happen under the write lock. The queue's RI is checked in `check_rep`, not by `CHECK` constraints, so that a corrupted row is reported as an RI violation.
+- **D27 (M5) — No releases during a race-lab run** (team decision). A run only dispatches, so any unit claimed by two incidents is a conflict. `find_conflicts` still handles release entries and is tested on hand-made logs.
+- **D28 (M5) — Lab fleet** (team decision). `fleet_size` units are taken round-robin across kinds from the seeded fleet (AMB-01, FT-01, POL-01, AMB-02, …). Beyond 31 come copies at the same stations (AMB-01-2, …); the limit is 200. Hospitals get as many beds as there are incidents, because beds are not what the lab races on. Incidents are seeded random cardiac, accident, fire and crime calls in the Islamabad/Rawalpindi area. The seed fixes the incidents, not the thread schedule.
+- **D29 (M5) — Claim log = the run's event bus.** Both executors publish a `unit_assigned` event for each unit they believe they claimed. The lab subscribes a private `EventBus` and reads the log back in publication order. When a third incident claims a held unit, the conflict names the incident that held it last, so three claimants give two conflicts. `double_assignments` is `len(conflicts)`. This equals the database count (active assignment rows minus distinct units), which is reported as `db_double_assignments`.
+- **D30 (M5) — Unsafe executor details.** Incident ids are created by a single `INSERT … SELECT COUNT(*)+1` statement. One statement is atomic in SQLite, so the only race left is the unit claim being demonstrated, not duplicate incident ids. The default race window is 5 ms, and `run(..., unsafe_sleep_s=...)` can change it.
+- **D31 (M5) — Parameter limits:** threads 1..64, incidents 1..1000, fleet_size 1..200. Defaults: 8 threads, 40 incidents, fleet 12, safe executor, shared memory, seed 0. These are also the defaults the M7 API (`POST /api/race/run`) will use.
 
 ## Open questions (to settle before the milestone named)
 

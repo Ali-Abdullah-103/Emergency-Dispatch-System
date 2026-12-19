@@ -36,6 +36,7 @@ Optional: `copy .env.example .env` (or `cp`) and fill in an LLM provider. Nothin
 ```
 python demo.py            # validate the 12 rules, dispatch sample incidents
 python demo.py --ast      # same, and print the AST of rule 'cardiac_arrest'
+python demo.py --race     # concurrency demo: unsafe executor (conflicts), then safe (0)
 ```
 
 The demo recreates `demo.db` (SQLite) in the project folder on every run.
@@ -112,6 +113,9 @@ From then on `git push` runs `scripts/check.sh` first and is blocked if it fails
 - `dsl/engine.py` — facade: load + validate rules, dispatch, release and discharge incidents
 - `runtime/pending.py` — pending FCFS queue of unmet unit requests
 - `runtime/events.py` — thread-safe event bus (one queue per subscriber)
+- `runtime/dispatcher.py` — the two concurrency models: message passing (`Dispatcher`, worker threads, sentinel shutdown) and shared memory
+- `runtime/unsafe_executor.py` — deliberately racy executor; refuses any database but a prepared temporary one
+- `runtime/race_lab.py` — runs safe/unsafe experiments on a temporary database, `RaceReport`
 - `agent/incident.py` — `Incident` ADT (the facts the engine sees)
 - `agent/gazetteer.py` — place names and sectors → coordinates
 - `agent/extractor.py` — `RuleBasedExtractor`: plain English → incident fields + evidence spans

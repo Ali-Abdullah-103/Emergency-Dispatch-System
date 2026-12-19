@@ -1,4 +1,9 @@
-"""Command-line demo: parse the rule set, show the AST, dispatch sample incidents."""
+"""Command-line demo: parse the rule set, show the AST, dispatch sample incidents.
+
+python demo.py           # dispatch the sample incidents
+python demo.py --ast     # ... and print the AST of one rule
+python demo.py --race    # concurrency demo: unsafe then safe executor
+"""
 
 import io
 import os
@@ -6,6 +11,7 @@ import sys
 from dsl.engine import DispatchEngine
 from dsl.db import init_db
 from dsl.ast_nodes import pretty
+from runtime import race_lab
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # EDL_DEMO_DB lets tests use a throw-away database instead of ./demo.db
@@ -60,11 +66,21 @@ SAMPLE_INCIDENTS = [
 ]
 
 
+def race_demo():
+    """Run the race lab with the unsafe, then the safe executor (temp DBs only)."""
+    print("Concurrency demo: the same seeded load, once per executor.\n")
+    for executor in ("unsafe", "safe"):
+        print(race_lab.run(executor=executor).summary(), "\n")
+
+
 def main():
     # The AST tree uses box-drawing characters; a legacy code page such as
     # cp1252 (Windows, output piped to a file) cannot encode them (BUG-001).
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")
+    if "--race" in sys.argv:
+        race_demo()
+        return
     if os.path.exists(DB):
         os.remove(DB)
     for ext in ("-wal", "-shm"):
