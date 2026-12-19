@@ -116,7 +116,7 @@ class Route:
 @dataclass(frozen=True)
 class Rule:
     name: str
-    priority: int
+    priority: int | float  # PRIORITY 2.5 is accepted by both parsers
     condition: Expr
     dispatch: Dispatch | None = None
     within_km: float | None = None

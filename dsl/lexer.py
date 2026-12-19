@@ -36,6 +36,10 @@ KEYWORDS = {
 
 COMPARE_OPS = {"==", "!=", ">=", "<=", ">", "<"}
 
+# ASCII only: str.isdigit() also accepts e.g. "\u00b2" (int() then crashes) and
+# "\u0663" (silently read as 3). See docs/BUGS.md, BUG-002.
+DIGITS = frozenset("0123456789")
+
 
 @dataclass(frozen=True)
 class Token:
@@ -91,13 +95,13 @@ def tokenize(source: str) -> list[Token]:
             advance(j - i)
             continue
 
-        if ch.isdigit():  # integer or decimal
+        if ch in DIGITS:  # integer or decimal
             j = i
-            while j < n and source[j].isdigit():
+            while j < n and source[j] in DIGITS:
                 j += 1
-            if j < n and source[j] == "." and j + 1 < n and source[j + 1].isdigit():
+            if j < n and source[j] == "." and j + 1 < n and source[j + 1] in DIGITS:
                 j += 1
-                while j < n and source[j].isdigit():
+                while j < n and source[j] in DIGITS:
                     j += 1
             text = source[i:j]
             value = float(text) if "." in text else int(text)

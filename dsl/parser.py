@@ -226,5 +226,31 @@ class Parser:
         )
 
 
-def parse(source: str) -> Program:
-    return Parser(tokenize(source)).parse_program()
+PARSERS = ("handwritten", "antlr")
+
+
+def parse(source: str, parser: str = "handwritten") -> Program:
+    """Parse EDL source into a Program.
+
+    Parameters
+    ----------
+    source : str
+        EDL program text.
+    parser : {"handwritten", "antlr"}
+        Front end to use. Both build identical ASTs and report the first error
+        at the same line and column (tests/test_parsers.py).
+
+    Raises
+    ------
+    DSLSyntaxError
+        If the source is not a valid EDL program.
+    ValueError
+        If `parser` is not one of PARSERS.
+    """
+    if parser == "handwritten":
+        return Parser(tokenize(source)).parse_program()
+    if parser == "antlr":
+        from .antlr_builder import parse_antlr  # needs the ANTLR runtime
+
+        return parse_antlr(source)
+    raise ValueError(f"unknown parser {parser!r}; expected one of {PARSERS}")

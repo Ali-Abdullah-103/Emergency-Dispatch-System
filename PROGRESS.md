@@ -6,7 +6,7 @@ Milestones from PROJECT_SPEC.md §14. One milestone at a time; stop and report a
 |---|---|---|
 | M1 | Repo & tooling | ✅ done (2026-12-19) |
 | M2 | `Incident` ADT, gazetteer, `RuleBasedExtractor`, agent loop | ✅ done (2026-12-19) |
-| M3 | ANTLR grammar, visitor, error listener | ⬜ |
+| M3 | ANTLR grammar, visitor, error listener | ✅ done (2026-12-19) |
 | M4 | Pending queue, `incident_hospital`, discharge, event bus, frozen plan/result | ⬜ |
 | M5 | Dispatcher, unsafe executor, race lab | ⬜ |
 | M6 | CLI | ⬜ |
@@ -17,6 +17,35 @@ Milestones from PROJECT_SPEC.md §14. One milestone at a time; stop and report a
 | M11 | Rule-authoring assistant | ⬜ |
 | M12 | Docs | ⬜ |
 | M13 | DFA lexer (optional) | ⬜ |
+
+---
+
+## M3 — ANTLR grammar, visitor, error listener
+
+**Done**
+- Tests first (`tests: M3 differential parser tests ...`): `tests/test_parsers.py` plus `tests/data/invalid_edl.py`, 36 invalid snippets, each with the line and column where both parsers must fail. The positions come from the hand-written parser and were checked by hand.
+- `grammar/EDL.g4`: the Assignment 2 EBNF, with case-sensitive keywords and `#` comments.
+- `scripts/gen_parser.sh`: regenerates `dsl/antlr/`, which is committed. The ANTLR 4.13.2 jar was downloaded from Maven Central (SHA-1 `7df86c34…` verified) into `tools/`, which git ignores.
+- `dsl/antlr_builder.py`:
+  - an error listener that turns the first ANTLR error into `DSLSyntaxError(msg, line, col)`;
+  - a parse listener for the checks the hand-written parser makes mid-parse;
+  - the `AstBuilder` visitor.
+- `dsl.parser.parse(source, parser="handwritten" | "antlr")`, with `PARSERS` listing the options. The default is unchanged.
+- Fixed BUG-002 (Unicode digits in the hand-written lexer).
+
+**Acceptance**
+- **Valid input:** the ASTs are identical, including the `line` fields, for each of the 12 rules, the whole rule file, and 18 extra valid snippets.
+- **Invalid input:** for all 36 snippets both parsers raise `DSLSyntaxError` at the same line **and column**. The spec only asks for the same line.
+- **`scripts/gen_parser.sh`:** a test runs it into a temp folder and compares the output with the committed `dsl/antlr/`.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `python -m pytest` | 357 passed (244 from M2 + 113 new) |
+| Coverage | `dsl/antlr_builder.py` 100 %, `dsl/parser.py` 100 % |
+| `python -m mypy` | Success: no issues found in 31 source files |
+| `python -m black --check .` | 26 files unchanged (`dsl/antlr/` excluded as generated) |
 
 ---
 
@@ -92,6 +121,16 @@ Milestones from PROJECT_SPEC.md §14. One milestone at a time; stop and report a
 - **D10 (M2) — Evidence for location.** One `Evidence(field="location", …)` covers `lat`, `lon` and `location_name`; the RI maps those three fields to the `location` key.
 - **D11 (M2) — `verify_outcome` runs after commit.** A failed postcondition raises `OutcomeError` (an `AssertionError`): it reports an engine bug, it does not roll back. Shortfall → pending queue is added in M4.
 - **D12 (M2) — Report layout.** `format_report` prints exactly the §1.1 lines; extra lines only when relevant (`Shortfall` per shortfall, `Hospital`/`Notify` only if any; incomplete input → `Extracted` + `Missing`). The incident id is not printed (not in §1.1); the CLI (M6) can add it.
+
+- **D13 (M3) — Same column, not just the same line.** For invalid input the spec asks only for equal line numbers. Matching the column as well is cheap, and the Rules lab markers (M9) need it.
+- **D14 (M3) — How error order is kept equal.**
+  - The ANTLR token stream is filled before parsing, so lexer errors come first, as with `dsl.lexer.tokenize`.
+  - The whole-number count and duplicate-clause checks run in a parse listener at the moment the token is consumed. Run after the parse instead, they would let a later syntax error be reported first (corpus cases `fractional_count_then_error`, `duplicate_then_error`).
+  - "Program contains no rules" is raised by the builder at 1:1, so the grammar is `rule_* EOF`, not `rule_+`.
+- **D15 (M3) — Generation flags.** These are the spec's flags (`-Dlanguage=Python3 -visitor -o dsl/antlr`) plus `-Xexact-output-dir`. Without it ANTLR writes into `dsl/antlr/grammar/`. The `.interp` and `.tokens` side files are not committed.
+- **D16 (M3) — Identifier characters.** `IDENT : [\p{L}_] [\p{L}\p{N}_]*` mirrors the `str.isalpha()` and `str.isalnum()` checks in the hand-written lexer. Identifiers like `café_règle` and `x²` work in both parsers.
+- **D17 (M3) — `Rule.priority` annotated `int | float`.** Both parsers accept `PRIORITY 2.5`, and the validator doesn't reject it. I changed only the annotation, not the behaviour. If priorities should be whole numbers, that is a validator change, which needs the team's decision.
+- **D18 (M3) — ANTLR messages differ.** For example, "mismatched input 'WHEN' expecting {'PRIORITY', ':'}" instead of "expected ':', got 'WHEN'". The spec allows this. `<EOF>` is shown as "end of input".
 
 ## Open questions (to settle before the milestone named)
 

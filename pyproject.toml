@@ -13,10 +13,10 @@ authors = [
     { name = "Wasi Ullah" },
     { name = "Muhammad Ahmad" },
 ]
-# The rule engine (dsl/) uses only the standard library.
-# Runtime dependencies for later milestones (FastAPI, ANTLR runtime, LLM SDKs)
-# are added, pinned, in the milestone that first needs them.
-dependencies = []
+# Runtime dependencies are added, pinned, in the milestone that first needs them.
+dependencies = [
+    "antlr4-python3-runtime==4.13.2",  # M3: must match the ANTLR tool version
+]
 
 [project.optional-dependencies]
 dev = [
@@ -27,7 +27,7 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = ["dsl", "agent"]
+packages = ["dsl", "dsl.antlr", "agent"]
 
 [tool.black]
 line-length = 88

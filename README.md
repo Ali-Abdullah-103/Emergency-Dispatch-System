@@ -53,6 +53,17 @@ print(format_report(agent.handle(
     "Fire on the 14th floor of a building in Blue Area, 2 people injured and one trapped")))
 ```
 
+## Regenerating the ANTLR parser
+
+Only needed after editing `grammar/EDL.g4`. Needs Java and the ANTLR tool jar (not committed):
+
+```bash
+curl -fL -o tools/antlr-4.13.2-complete.jar https://repo1.maven.org/maven2/org/antlr/antlr4/4.13.2/antlr4-4.13.2-complete.jar
+bash scripts/gen_parser.sh
+```
+
+A test checks that the committed `dsl/antlr/` equals freshly generated output (skipped without Java or the jar).
+
 ## Checks (definition of done, PROJECT_SPEC.md §0)
 
 `scripts/check.sh` is the single definition of "the checks pass". It runs in Git Bash on Windows as well as on Linux and macOS, stops at the first failure, and exits non-zero:
@@ -86,7 +97,9 @@ From then on `git push` runs `scripts/check.sh` first and is blocked if it fails
 ## Layout (so far)
 
 - `rules/dispatch_rules.edl` — the 12 dispatch rules
-- `dsl/lexer.py`, `dsl/parser.py` — syntax and grammar (hand-written recursive descent)
+- `dsl/lexer.py`, `dsl/parser.py` — syntax and grammar (hand-written recursive descent); `parse(source, parser="handwritten" | "antlr")`
+- `grammar/EDL.g4` — the same grammar for ANTLR 4.13.2; `dsl/antlr/` is generated from it (committed, do not edit)
+- `dsl/antlr_builder.py` — ANTLR parse tree → the same AST, errors as `DSLSyntaxError(line, col)`
 - `dsl/ast_nodes.py` — AST / data model
 - `dsl/validator.py` — static checks ("specs") on the AST
 - `dsl/interpreter.py` — evaluation → dispatch plan
