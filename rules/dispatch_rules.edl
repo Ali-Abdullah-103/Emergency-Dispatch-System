@@ -1,0 +1,107 @@
+# Emergency Dispatch Language (EDL) - rule set
+# Higher PRIORITY = considered first (decides hospital unit when rules overlap).
+
+# 1. Residential fire: two engines plus an ambulance on standby
+RULE fire_residential PRIORITY 50:
+  WHEN incident.type == "fire" AND incident.building == "residential"
+  DISPATCH 2 fire_truck, 1 ambulance WITH "BLS"
+  WITHIN 10 km
+  FALLBACK RADIUS 25 km
+END
+
+# 2. High-rise fire: ladder trucks are mandatory above 10 floors
+RULE fire_highrise PRIORITY 70:
+  WHEN incident.type == "fire" AND incident.floors > 10
+  DISPATCH 2 fire_truck WITH "ladder", 1 police_unit WITH "traffic"
+  WITHIN 15 km
+  FALLBACK RADIUS 30 km
+  NOTIFY "fire_chief"
+END
+
+# 3. Burn victims at any fire go to a burns unit
+RULE burn_victims PRIORITY 80:
+  WHEN incident.type == "fire" AND incident.injured > 0
+  DISPATCH 1 ambulance WITH "ALS"
+  WITHIN 15 km
+  ROUTE TO hospital WITH unit "burns"
+END
+
+# 4. Cardiac arrest: advanced life support, cardiac unit
+RULE cardiac_arrest PRIORITY 90:
+  WHEN incident.type == "medical" AND incident.condition == "cardiac"
+  DISPATCH 1 ambulance WITH "ALS"
+  WITHIN 8 km
+  FALLBACK RADIUS 20 km
+  ROUTE TO hospital WITH unit "cardiac"
+END
+
+# 5. Low-severity medical call: basic life support only
+RULE minor_medical PRIORITY 10:
+  WHEN incident.type == "medical" AND incident.severity == "low"
+       AND NOT (incident.condition == "cardiac")
+  DISPATCH 1 ambulance WITH "BLS"
+  WITHIN 15 km
+  ROUTE TO hospital
+END
+
+# 6. Major road accident: several casualties
+RULE accident_major PRIORITY 60:
+  WHEN incident.type == "accident" AND incident.injured >= 3
+  DISPATCH 2 ambulance WITH "ALS", 1 police_unit WITH "traffic", 1 fire_truck WITH "rescue"
+  WITHIN 12 km
+  FALLBACK RADIUS 25 km
+  ROUTE TO hospital WITH unit "trauma"
+END
+
+# 7. Minor road accident: traffic control and one ambulance
+RULE accident_minor PRIORITY 20:
+  WHEN incident.type == "accident" AND incident.injured < 3
+  DISPATCH 1 police_unit WITH "traffic", 1 ambulance WITH "BLS"
+  WITHIN 10 km
+END
+
+# 8. Trapped people (any incident type) need a rescue truck
+RULE trapped_persons PRIORITY 75:
+  WHEN incident.trapped == true
+  DISPATCH 1 fire_truck WITH "rescue"
+  WITHIN 12 km
+  FALLBACK RADIUS 25 km
+END
+
+# 9. Armed crime: armed response units, never patrol cars
+RULE armed_crime PRIORITY 85:
+  WHEN incident.type == "crime" AND incident.armed == true
+  DISPATCH 2 police_unit WITH "armed_response", 1 ambulance WITH "BLS"
+  WITHIN 10 km
+  FALLBACK RADIUS 25 km
+  NOTIFY "police_control"
+END
+
+# 10. Unarmed crime: a single patrol car
+RULE unarmed_crime PRIORITY 30:
+  WHEN incident.type == "crime" AND NOT incident.armed
+  DISPATCH 1 police_unit WITH "patrol"
+  WITHIN 10 km
+END
+
+# 11. Hazardous material spill: hazmat engine, cordon, standby ambulance.
+#     MATCHES is a regular-expression search of the caller's free-text description.
+RULE hazmat_spill PRIORITY 80:
+  WHEN incident.hazmat == true OR incident.type == "chemical"
+       OR incident.description MATCHES "(gas|chemical|toxic|fuel).{0,15}(leak|spill)"
+  DISPATCH 1 fire_truck WITH "hazmat", 1 police_unit WITH "patrol", 1 ambulance WITH "ALS"
+  WITHIN 20 km
+  FALLBACK RADIUS 40 km
+  NOTIFY "environment_agency"
+END
+
+# 12. Mass-casualty incident: scale up and alert the supervisor
+RULE mass_casualty PRIORITY 100:
+  WHEN incident.injured >= 10
+  DISPATCH 4 ambulance WITH "ALS", 3 ambulance WITH "BLS"
+  WITHIN 15 km
+  FALLBACK RADIUS 40 km
+  ROUTE TO hospital WITH unit "trauma"
+  NOTIFY "supervisor"
+  NOTIFY "hospital_network"
+END
