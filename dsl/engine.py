@@ -1,4 +1,5 @@
 """Facade: load + validate a rule file once, then dispatch incidents."""
+
 from pathlib import Path
 from .parser import parse
 from .validator import validate
@@ -13,8 +14,8 @@ class RuleSetInvalid(Exception):
 
 class DispatchEngine:
     def __init__(self, source: str, db_path: str):
-        self.program = parse(source)               # syntax
-        errors = validate(self.program)            # static semantics / specs
+        self.program = parse(source)  # syntax
+        errors = validate(self.program)  # static semantics / specs
         if errors:
             raise RuleSetInvalid(errors)
         self.db_path = db_path

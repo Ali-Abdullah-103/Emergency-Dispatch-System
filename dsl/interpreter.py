@@ -13,10 +13,22 @@ Combination semantics when several rules match:
     a ROUTE without a unit means "nearest hospital with a free bed";
   * all NOTIFY targets are collected.
 """
+
 import re
 from dataclasses import dataclass, field
 from functools import lru_cache
-from .ast_nodes import Program, Rule, Field, Literal, Compare, Matches, And, Or, Not, Expr
+from .ast_nodes import (
+    Program,
+    Rule,
+    Field,
+    Literal,
+    Compare,
+    Matches,
+    And,
+    Or,
+    Not,
+    Expr,
+)
 
 DEFAULT_RADIUS_KM = 15.0
 
@@ -37,25 +49,32 @@ def eval_expr(expr: Expr, incident: dict):
     if isinstance(expr, Field):
         return incident.get(expr.path[-1])
     if isinstance(expr, And):
-        return bool(eval_expr(expr.left, incident)) and bool(eval_expr(expr.right, incident))
+        return bool(eval_expr(expr.left, incident)) and bool(
+            eval_expr(expr.right, incident)
+        )
     if isinstance(expr, Or):
-        return bool(eval_expr(expr.left, incident)) or bool(eval_expr(expr.right, incident))
+        return bool(eval_expr(expr.left, incident)) or bool(
+            eval_expr(expr.right, incident)
+        )
     if isinstance(expr, Not):
         return not bool(eval_expr(expr.operand, incident))
     if isinstance(expr, Matches):
         text = eval_expr(expr.target, incident)
-        if not isinstance(text, str):              # missing data never matches
+        if not isinstance(text, str):  # missing data never matches
             return False
         return _regex(expr.pattern).search(text) is not None
     if isinstance(expr, Compare):
         left, right = eval_expr(expr.left, incident), eval_expr(expr.right, incident)
-        if left is None or right is None:          # missing data never matches
+        if left is None or right is None:  # missing data never matches
             return False
         try:
             return {
-                "==": lambda: left == right, "!=": lambda: left != right,
-                ">": lambda: left > right, ">=": lambda: left >= right,
-                "<": lambda: left < right, "<=": lambda: left <= right,
+                "==": lambda: left == right,
+                "!=": lambda: left != right,
+                ">": lambda: left > right,
+                ">=": lambda: left >= right,
+                "<": lambda: left < right,
+                "<=": lambda: left <= right,
             }[expr.op]()
         except TypeError as e:
             raise EvaluationError(f"cannot evaluate '{expr}': {e}") from e
@@ -68,7 +87,7 @@ class DispatchPlan:
     requests: dict[tuple[str, str | None], int] = field(default_factory=dict)
     radius_km: float = DEFAULT_RADIUS_KM
     fallback_km: float | None = None
-    hospital_unit: str | None = None       # None + route_needed -> any hospital
+    hospital_unit: str | None = None  # None + route_needed -> any hospital
     route_needed: bool = False
     notify: list[str] = field(default_factory=list)
 
@@ -81,7 +100,8 @@ def plan_for(program: Program, incident: dict) -> DispatchPlan:
     plan = DispatchPlan()
     matched: list[Rule] = sorted(
         (r for r in program.rules if eval_expr(r.condition, incident)),
-        key=lambda r: -r.priority)
+        key=lambda r: -r.priority,
+    )
 
     radii, fallbacks = [], []
     for rule in matched:

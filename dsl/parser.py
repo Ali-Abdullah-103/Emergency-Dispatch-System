@@ -22,9 +22,25 @@ Grammar (EBNF):
     operand     ::= field | NUMBER | STRING | "true" | "false" | "(" expr ")"
     field       ::= IDENT {"." IDENT}
 """
+
+from typing import Any
+
 from .lexer import Token, tokenize, DSLSyntaxError
-from .ast_nodes import (Program, Rule, Dispatch, ResourceRequest, Route,
-                        Field, Literal, Compare, Matches, And, Or, Not, Expr)
+from .ast_nodes import (
+    Program,
+    Rule,
+    Dispatch,
+    ResourceRequest,
+    Route,
+    Field,
+    Literal,
+    Compare,
+    Matches,
+    And,
+    Or,
+    Not,
+    Expr,
+)
 
 
 class Parser:
@@ -53,7 +69,9 @@ class Parser:
         if tok is None:
             want = what or (repr(value) if value is not None else kind)
             got = "end of input" if self.cur.kind == "EOF" else repr(self.cur.value)
-            raise DSLSyntaxError(f"expected {want}, got {got}", self.cur.line, self.cur.col)
+            raise DSLSyntaxError(
+                f"expected {want}, got {got}", self.cur.line, self.cur.col
+            )
         return tok
 
     # ---- grammar ----
@@ -75,21 +93,31 @@ class Parser:
         self.expect("KEYWORD", "WHEN")
         condition = self.parse_expr()
 
-        clauses = {}
-        notify = []
+        clauses: dict[str, Any] = {}
+        notify: list[str] = []
         while not self.check("KEYWORD", "END"):
             tok = self.cur
-            if tok.kind != "KEYWORD" or tok.value not in ("DISPATCH", "WITHIN", "ROUTE", "FALLBACK", "NOTIFY"):
+            if tok.kind != "KEYWORD" or tok.value not in (
+                "DISPATCH",
+                "WITHIN",
+                "ROUTE",
+                "FALLBACK",
+                "NOTIFY",
+            ):
                 got = "end of input" if tok.kind == "EOF" else repr(tok.value)
                 raise DSLSyntaxError(
                     f"expected END or a DISPATCH/WITHIN/ROUTE/FALLBACK/NOTIFY clause, got {got}",
-                    tok.line, tok.col)
+                    tok.line,
+                    tok.col,
+                )
             self.pos += 1
             if tok.value == "NOTIFY":
                 notify.append(self.expect("STRING", what="notification target").value)
                 continue
             if tok.value in clauses:
-                raise DSLSyntaxError(f"duplicate {tok.value} clause in rule '{name}'", tok.line, tok.col)
+                raise DSLSyntaxError(
+                    f"duplicate {tok.value} clause in rule '{name}'", tok.line, tok.col
+                )
             if tok.value == "DISPATCH":
                 clauses["DISPATCH"] = self.parse_dispatch()
             elif tok.value == "WITHIN":
@@ -103,8 +131,17 @@ class Parser:
         dispatch, within = clauses.get("DISPATCH"), clauses.get("WITHIN")
         route, fallback = clauses.get("ROUTE"), clauses.get("FALLBACK")
 
-        return Rule(name, priority, condition, dispatch, within, route, fallback,
-                    tuple(notify), start.line)
+        return Rule(
+            name,
+            priority,
+            condition,
+            dispatch,
+            within,
+            route,
+            fallback,
+            tuple(notify),
+            start.line,
+        )
 
     def parse_dispatch(self) -> Dispatch:
         reqs = [self.parse_request()]
@@ -115,7 +152,9 @@ class Parser:
     def parse_request(self) -> ResourceRequest:
         count_tok = self.expect("NUMBER", what="resource count")
         if not isinstance(count_tok.value, int):
-            raise DSLSyntaxError("resource count must be a whole number", count_tok.line, count_tok.col)
+            raise DSLSyntaxError(
+                "resource count must be a whole number", count_tok.line, count_tok.col
+            )
         kind = self.expect("IDENT", what="resource kind").value
         cap = None
         if self.accept("KEYWORD", "WITH"):
@@ -182,7 +221,9 @@ class Parser:
                 parts.append(self.expect("IDENT", what="field name").value)
             return Field(tuple(parts), t.line)
         got = "end of input" if t.kind == "EOF" else repr(t.value)
-        raise DSLSyntaxError(f"expected a value, field or '(', got {got}", t.line, t.col)
+        raise DSLSyntaxError(
+            f"expected a value, field or '(', got {got}", t.line, t.col
+        )
 
 
 def parse(source: str) -> Program:

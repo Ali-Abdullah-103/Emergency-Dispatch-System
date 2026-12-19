@@ -3,16 +3,35 @@
 Turns rule source text into a flat list of tokens, each carrying its
 line and column so later stages can report precise error locations.
 """
+
 from dataclasses import dataclass
+from typing import Any
 
 KEYWORDS = {
     # rule structure
-    "RULE", "PRIORITY", "WHEN", "DISPATCH", "WITH", "WITHIN", "ROUTE", "TO",
-    "FALLBACK", "RADIUS", "NOTIFY", "END",
+    "RULE",
+    "PRIORITY",
+    "WHEN",
+    "DISPATCH",
+    "WITH",
+    "WITHIN",
+    "ROUTE",
+    "TO",
+    "FALLBACK",
+    "RADIUS",
+    "NOTIFY",
+    "END",
     # boolean logic
-    "AND", "OR", "NOT", "MATCHES", "true", "false",
+    "AND",
+    "OR",
+    "NOT",
+    "MATCHES",
+    "true",
+    "false",
     # domain words
-    "km", "hospital", "unit",
+    "km",
+    "hospital",
+    "unit",
 }
 
 COMPARE_OPS = {"==", "!=", ">=", "<=", ">", "<"}
@@ -20,8 +39,8 @@ COMPARE_OPS = {"==", "!=", ">=", "<=", ">", "<"}
 
 @dataclass(frozen=True)
 class Token:
-    kind: str      # KEYWORD, IDENT, NUMBER, STRING, OP, PUNCT, EOF
-    value: object
+    kind: str  # KEYWORD, IDENT, NUMBER, STRING, OP, PUNCT, EOF
+    value: Any  # str | int | float for literals, None for EOF
     line: int
     col: int
 
@@ -55,14 +74,14 @@ def tokenize(source: str) -> list[Token]:
         if ch in " \t\r\n":
             advance()
             continue
-        if ch == "#":                                   # comment to end of line
+        if ch == "#":  # comment to end of line
             while i < n and source[i] != "\n":
                 advance()
             continue
 
         start_line, start_col = line, col
 
-        if ch.isalpha() or ch == "_":                  # identifier / keyword
+        if ch.isalpha() or ch == "_":  # identifier / keyword
             j = i
             while j < n and (source[j].isalnum() or source[j] == "_"):
                 j += 1
@@ -72,7 +91,7 @@ def tokenize(source: str) -> list[Token]:
             advance(j - i)
             continue
 
-        if ch.isdigit():                               # integer or decimal
+        if ch.isdigit():  # integer or decimal
             j = i
             while j < n and source[j].isdigit():
                 j += 1
@@ -86,7 +105,7 @@ def tokenize(source: str) -> list[Token]:
             advance(j - i)
             continue
 
-        if ch == '"':                                  # string literal
+        if ch == '"':  # string literal
             j = i + 1
             while j < n and source[j] != '"':
                 if source[j] == "\n":
@@ -94,11 +113,11 @@ def tokenize(source: str) -> list[Token]:
                 j += 1
             if j >= n:
                 raise DSLSyntaxError("unterminated string", start_line, start_col)
-            tokens.append(Token("STRING", source[i + 1:j], start_line, start_col))
+            tokens.append(Token("STRING", source[i + 1 : j], start_line, start_col))
             advance(j - i + 1)
             continue
 
-        two = source[i:i + 2]
+        two = source[i : i + 2]
         if two in COMPARE_OPS:
             tokens.append(Token("OP", two, start_line, start_col))
             advance(2)
