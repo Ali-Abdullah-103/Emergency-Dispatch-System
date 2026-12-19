@@ -20,3 +20,21 @@ Every real bug found: reproduce → locate → cause → fix → regression test
 - **Cause:** `str.isdigit()` is true for every Unicode digit, including superscripts (`²`), which `int()` rejects, and other scripts' digits (`٣`, full-width `３`), which `int()` accepts. The EBNF's NUMBER means ASCII digits.
 - **Fix:** the lexer accepts only `0-9` (`DIGITS`); any other digit is an "unexpected character" `DSLSyntaxError`. Identifiers are unchanged (`x²` is still an identifier, as `str.isalnum` allows).
 - **Regression tests:** `tests/test_parsers.py::test_non_ascii_digit_is_a_syntax_error_not_a_crash`, `test_non_ascii_digits_still_allowed_inside_identifiers`, and the corpus entries `unicode_superscript_digit` and `arabic_indic_digit`, which check both parsers.
+
+## BUG-003 — Equally distant hospitals were picked in arbitrary order
+
+- **Found:** M4, while writing the hospital tie-break test (open question 3).
+- **Reproduce:** insert two general hospitals at the same coordinates, `H-ZZZ` first and then `H-AAA`, and dispatch a minor medical call there. The bed went to `H-ZZZ`, the first row SQLite returned.
+- **Locate:** `dsl/executor.py`, `_reserve_hospital`: `ORDER BY d`.
+- **Cause:** with only the distance as the sort key, SQLite returns equally distant rows in whatever order it finds them, so the choice depended on the order of insertion. Units already used `ORDER BY d, id`.
+- **Fix:** `ORDER BY d, id`. Equally distant hospitals now go to the lowest id, the same rule as units (decision D20).
+- **Regression test:** `tests/test_lifecycle.py::test_hospitals_at_equal_distance_lowest_id_wins`.
+
+## BUG-004 — Original DSL tests left SQLite connections open
+
+- **Found:** M1 (the 5 `ResourceWarning: unclosed database` warnings); fixed in M4.
+- **Reproduce:** `python -m pytest tests/test_dsl.py -W error::ResourceWarning` reported unclosed connections from four tests.
+- **Locate:** `tests/test_dsl.py`. `test_dispatch_assigns_nearest_matching_units`, `test_database_rejects_second_active_assignment`, `test_conditional_update_detects_lost_race` and `test_concurrent_dispatch_never_double_assigns` call `connect(db)` and never close the connection.
+- **Cause:** a defect in the tests, not in the engine. CPython closes the connection only when it is garbage-collected, and warns.
+- **Fix:** an autouse fixture in `tests/test_dsl.py` records every connection the tests open and closes them after each test. No test input or assertion changed (decision D21).
+- **Regression check:** `bash scripts/check.sh` shows no warnings; the suite also passes with `-W error::ResourceWarning`.

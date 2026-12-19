@@ -108,12 +108,15 @@ From then on `git push` runs `scripts/check.sh` first and is blocked if it fails
 - `dsl/ast_nodes.py` — AST / data model
 - `dsl/validator.py` — static checks ("specs") on the AST
 - `dsl/interpreter.py` — evaluation → dispatch plan
-- `dsl/executor.py`, `dsl/db.py` — transactional execution on SQLite
-- `dsl/engine.py` — facade: load + validate rules, dispatch incidents
+- `dsl/executor.py`, `dsl/db.py` — transactional execution on SQLite (dispatch, release serving the queue, discharge)
+- `dsl/engine.py` — facade: load + validate rules, dispatch, release and discharge incidents
+- `runtime/pending.py` — pending FCFS queue of unmet unit requests
+- `runtime/events.py` — thread-safe event bus (one queue per subscriber)
 - `agent/incident.py` — `Incident` ADT (the facts the engine sees)
 - `agent/gazetteer.py` — place names and sectors → coordinates
 - `agent/extractor.py` — `RuleBasedExtractor`: plain English → incident fields + evidence spans
 - `agent/agent.py` — the agent loop and the dispatch report
+- `docs/` — `BUGS.md` (bug log), `CONCEPT_MAP.md` (course concepts → code)
 - `tests/` — pytest suite (each file starts with its partition table)
 - `scripts/check.sh`, `scripts/install-hooks.sh`, `.githooks/pre-push`, `.github/workflows/ci.yml` — checks and merge workflow
 

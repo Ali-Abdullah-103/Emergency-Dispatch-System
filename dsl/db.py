@@ -44,6 +44,26 @@ CREATE TABLE IF NOT EXISTS assignments (
 -- at most ONE active assignment per resource (database-level guarantee)
 CREATE UNIQUE INDEX IF NOT EXISTS one_active_assignment
     ON assignments(resource_id) WHERE released = 0;
+-- unmet unit requests, served first come, first served (runtime/pending.py);
+-- the rep invariant (count_remaining >= 1, max_radius_km > 0) is checked there
+CREATE TABLE IF NOT EXISTS pending_requests (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    incident_id     TEXT NOT NULL REFERENCES incidents(id),
+    kind            TEXT NOT NULL,
+    capability      TEXT,                  -- NULL: any capability
+    count_remaining INTEGER NOT NULL,
+    lat             REAL NOT NULL,
+    lon             REAL NOT NULL,
+    max_radius_km   REAL NOT NULL,
+    created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+-- the hospital bed reserved for an incident; discharge returns it
+CREATE TABLE IF NOT EXISTS incident_hospital (
+    incident_id TEXT PRIMARY KEY REFERENCES incidents(id),
+    hospital_id TEXT NOT NULL REFERENCES hospitals(id),
+    unit        TEXT NOT NULL,             -- specialist unit, or 'general'
+    discharged  INTEGER NOT NULL DEFAULT 0 CHECK (discharged IN (0, 1))
+);
 CREATE TABLE IF NOT EXISTS notifications (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     incident_id TEXT NOT NULL,

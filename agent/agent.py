@@ -140,14 +140,15 @@ class DispatchAgent:
         OutcomeError
             If a unit appears twice; a request got more units than it asked
             for; unit shortfalls do not match the under-filled requests; or a
-            shortfall was not escalated to the supervisor.
+            unit or hospital shortfall was not escalated to the supervisor.
 
         Notes
         -----
         Pre: result was produced by the engine for one incident.
         Post: returns normally iff all checks above hold. The checks run after
         the transaction committed: a failure signals a bug, it does not undo
-        the dispatch.
+        the dispatch. DispatchResult checks the same invariant when it is
+        built; this re-check guards against results changed afterwards.
         """
         ids = [a.resource_id for a in result.assignments]
         twice = sorted(i for i, n in Counter(ids).items() if n > 1)
@@ -159,13 +160,15 @@ class DispatchAgent:
             if got[key] > requested:
                 raise OutcomeError(f"{key} got {got[key]}, more than requested")
             underfilled += got[key] < requested
-        unit_shortfalls = sum(s.startswith("needed ") for s in result.shortfalls)
+        unit_shortfalls = len(result.shortfalls)
         if unit_shortfalls != underfilled:
             raise OutcomeError(
                 f"{underfilled} under-filled request(s) but "
                 f"{unit_shortfalls} unit shortfall(s) recorded"
             )
-        if result.shortfalls and "supervisor" not in notified_targets(result):
+        if (result.shortfalls or result.hospital_shortfall) and (
+            "supervisor" not in notified_targets(result)
+        ):
             raise OutcomeError("shortfall not escalated to supervisor")
 
 
@@ -222,7 +225,7 @@ def format_report(outcome: AgentOutcome) -> str:
         lines.append(
             _line("Hospital", f"{h['name']} ({h['unit']}), {h['distance_km']:.1f} km")
         )
-    lines += [_line("Shortfall", s) for s in r.shortfalls]
+    lines += [_line("Shortfall", s) for s in r.all_shortfalls()]
     targets = notified_targets(r)
     if targets:
         lines.append(_line("Notify", ", ".join(targets)))

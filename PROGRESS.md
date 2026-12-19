@@ -7,7 +7,7 @@ Milestones from PROJECT_SPEC.md §14. One milestone at a time; stop and report a
 | M1 | Repo & tooling | ✅ done (2026-12-19) |
 | M2 | `Incident` ADT, gazetteer, `RuleBasedExtractor`, agent loop | ✅ done (2026-12-19) |
 | M3 | ANTLR grammar, visitor, error listener | ✅ done (2026-12-19) |
-| M4 | Pending queue, `incident_hospital`, discharge, event bus, frozen plan/result | ⬜ |
+| M4 | Pending queue, `incident_hospital`, discharge, event bus, frozen plan/result | ✅ done (2026-12-19) |
 | M5 | Dispatcher, unsafe executor, race lab | ⬜ |
 | M6 | CLI | ⬜ |
 | M7 | FastAPI backend + WebSocket | ⬜ |
@@ -17,6 +17,41 @@ Milestones from PROJECT_SPEC.md §14. One milestone at a time; stop and report a
 | M11 | Rule-authoring assistant | ⬜ |
 | M12 | Docs | ⬜ |
 | M13 | DFA lexer (optional) | ⬜ |
+
+---
+
+## M4 — Pending queue, hospital beds, discharge, event bus, frozen plan/result
+
+**Done**
+- Tests first: `tests/test_events.py`, `tests/test_pending.py` and `tests/test_lifecycle.py`, each opening with its partition table. `tests/test_agent.py`'s forged-result tests now expect the frozen result to reject forgeries when they are built; one white-box test still checks `verify_outcome`.
+- `runtime/events.py`: a thread-safe `EventBus` with one `queue.Queue` per subscriber. `Event` values are frozen and sequenced. It has the spec's seven event kinds plus `pending_cancelled` (D22).
+- `runtime/pending.py`: `PendingQueue` over the new `pending_requests` table, with AF, RI and `check_rep` after every mutation. `serve` visits requests oldest first and gives each one the nearest matching freed units within its `max_radius_km` (ties: lowest id).
+- `dsl/db.py`: new tables `pending_requests` and `incident_hospital`.
+- `dsl/executor.py`:
+  - `dispatch` queues every unmet unit request in the same transaction and records the reserved bed in `incident_hospital`. A missing bed is a separate `hospital_shortfall` (D19).
+  - `release_incident` cancels the incident's own pending requests, frees its units and serves the queue with them, all in one transaction (D23). It now returns a `ReleaseResult` and raises `UnknownIncident` for an unknown id.
+  - New `discharge_patient`.
+  - Events are published only after `COMMIT`.
+  - Hospitals at equal distance go to the lowest id (D20, BUG-003).
+- `DispatchPlan` and `DispatchResult` are frozen: tuples and read-only mappings, RIs checked in `__post_init__`. Unit shortfalls are `Shortfall` values that print as before. `DispatchEngine` gained `release`, `discharge` and an optional `bus`.
+- `tests/test_dsl.py`: an autouse fixture closes the connections the tests open (BUG-004, D21). Two `fired_rules` comparisons now use tuples (D24).
+- `docs/CONCEPT_MAP.md`: why the plan and the result became immutable.
+
+**Acceptance**
+- **FCFS:** `test_oldest_request_gets_the_freed_unit_even_if_a_newer_one_is_closer` (queue level) and `test_release_serves_oldest_request_first` (through `release`) pass.
+- **Existing tests:** the 57 original tests pass, with their inputs and assertions unchanged apart from D24.
+- **checkReps:** `PendingQueue.check_rep`, `DispatchPlan._check_rep`, `DispatchResult._check_rep`.
+- **Concurrency:** a test runs 8 threads that dispatch and release at once. No unit is double-assigned, and the queue's RI still holds.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `bash scripts/check.sh --slow` | All checks passed |
+| `python -m pytest` | 407 passed (357 from M3 − 3 replaced + 53 new), no warnings |
+| Coverage | `runtime/events.py` 100 %, `runtime/pending.py` 99 %, `dsl/executor.py` 96 %, total 93 % |
+| `python -m mypy` | Success: no issues found in 37 source files |
+| `python -m black --check .` | 32 files unchanged |
 
 ---
 
@@ -132,11 +167,20 @@ Milestones from PROJECT_SPEC.md §14. One milestone at a time; stop and report a
 - **D17 (M3) — `Rule.priority` annotated `int | float`.** Both parsers accept `PRIORITY 2.5`, and the validator doesn't reject it. I changed only the annotation, not the behaviour. If priorities should be whole numbers, that is a validator change, which needs the team's decision.
 - **D18 (M3) — ANTLR messages differ.** For example, "mismatched input 'WHEN' expecting {'PRIORITY', ':'}" instead of "expected ':', got 'WHEN'". The spec allows this. `<EOF>` is shown as "end of input".
 
+- **D19 (M4) — Hospital beds are kept apart from unit shortfalls** (team decision, open question 2). Only unit shortfalls go into the pending FCFS queue, as `Shortfall` values in `DispatchResult.shortfalls`. A missing or substitute bed is `DispatchResult.hospital_shortfall`. It is reported, and it notifies the supervisor, but it is not queued. So §9's "shortfall ⇔ assigned < requested" holds for `shortfalls`. `all_shortfalls()` lists both kinds in the old order for reports and notifications.
+- **D20 (M4) — Hospital tie-break: lowest id** (team decision, open question 3), the same rule as units (BUG-003).
+- **D21 (M4) — Open connections in `tests/test_dsl.py`** (team decision). These are fixed only by closing connections in a fixture. No test input or assertion changed.
+- **D22 (M4) — Extra event kind `pending_cancelled`.** It is published when releasing an incident removes the incident's own pending requests (D23). This keeps the event stream complete: every `pending_enqueued` ends in `pending_served` with remaining 0, or in `pending_cancelled`.
+- **D23 (M4) — Releasing an incident cancels its own pending requests** (team decision). This happens before the freed units serve the queue, so units are never sent to a closed incident. Discharging a patient does not serve the queue, because beds are never queued.
+- **D24 (M4) — `fired_rules` is a tuple** (team decision). §9 makes `DispatchPlan` immutable, and a tuple never equals a list. So two original assertions in `tests/test_dsl.py` (lines 249 and 310), and three in `tests/test_agent.py`, now compare with tuples. The expected rules are the same.
+- **D25 (M4) — Radius of a queued request:** the plan's FALLBACK radius if one is set, else its WITHIN radius (team decision). This is the widest radius the rules allow for that incident.
+- **D26 (M4) — Queue order and timestamps.** `created_at` is stored with milliseconds. Ties are broken by the autoincrement id, which follows insertion order because inserts happen under the write lock. The queue's RI is checked in `check_rep`, not by `CHECK` constraints, so that a corrupted row is reported as an RI violation.
+
 ## Open questions (to settle before the milestone named)
 
 1. **(M11)** §7.3 Gate 2 says "all 13 static checks", but `dsl/validator.py` emits 22 distinct error kinds. Is "13" a stale count (we will run the whole validator), or a specific subset?
-2. **(M4)** §9 `DispatchResult` RI says "shortfall ⇔ assigned < requested", but the executor also appends hospital-bed shortfalls ("no 'burns' bed free…", "no hospital bed available") to the same list. Proposal: separate unit shortfalls from hospital shortfalls in the frozen result.
-3. **(M4)** §6.6 post (b) specifies "ties → lowest id" for units; hospital selection (`_reserve_hospital`) orders by distance only. Proposal: add `id` as tie-break for hospitals too.
+2. ~~**(M4)**~~ *Settled, see D19.* §9 `DispatchResult` RI says "shortfall ⇔ assigned < requested", but the executor also appends hospital-bed shortfalls ("no 'burns' bed free…", "no hospital bed available") to the same list. Proposal: separate unit shortfalls from hospital shortfalls in the frozen result.
+3. ~~**(M4)**~~ *Settled, see D20.* §6.6 post (b) specifies "ties → lowest id" for units; hospital selection (`_reserve_hospital`) orders by distance only. Proposal: add `id` as tie-break for hospitals too.
 4. ~~**(M2)**~~ *Settled, see D7.* `Incident` RI restricts `condition` to cardiac/trauma/breathing/burns/other and requires a non-empty `description`, but the engine accepts free dicts (an existing test uses `condition: "sprain"`; demo incidents have no description). Proposal: the engine keeps accepting dicts (`Incident.as_facts()` feeds it); the RI applies only to agent/API input; `as_facts()` omits `location_name` (not in `INCIDENT_SCHEMA`).
 5. ~~**(M2)**~~ *Settled, see D7.* The §1.1 distances hold only if the gazetteer maps "Blue Area" to the station coordinates `(33.7100, 73.0550)` from `dsl/db.py`. Proposal: gazetteer reuses `dsl.db.STATIONS` for station sectors. (Verified in M1: dispatching the §1.1 facts at those coordinates reproduces the §1.1 rules, units, distances, hospital and notification exactly.)
 6. Spec cross-references are off by one in places (§0.3 "partition table, §11" → §12; §1 "concept map is §12" → §13). Treated as typos.

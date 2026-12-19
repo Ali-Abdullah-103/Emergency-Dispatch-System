@@ -27,7 +27,7 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = ["dsl", "dsl.antlr", "agent"]
+packages = ["dsl", "dsl.antlr", "agent", "runtime"]
 
 [tool.black]
 line-length = 88
