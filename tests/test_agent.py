@@ -12,6 +12,7 @@ outcome    : no shortfall · shortfall (supervisor notified) · postcondition
 report     : §1.1 sentence → exact §1.1 text · no rules fired · shortfall lines
 """
 
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
@@ -21,7 +22,7 @@ from agent.agent import AgentOutcome, DispatchAgent, OutcomeError, format_report
 from agent.extractor import RuleBasedExtractor
 from dsl.db import init_db
 from dsl.engine import DispatchEngine
-from dsl.executor import Assignment
+from dsl.executor import Assignment, DispatchResult
 
 RULES = Path(__file__).resolve().parent.parent / "rules" / "dispatch_rules.edl"
 
@@ -61,7 +62,7 @@ def test_default_extractor_is_rule_based(agent: DispatchAgent) -> None:
 def test_free_text_reaches_matches_rule(agent: DispatchAgent) -> None:
     out = agent.handle("Strong smell of gas leaking near G-9 market")
     assert out.result is not None
-    assert out.result.plan.fired_rules == ["hazmat_spill"]
+    assert out.result.plan.fired_rules == ("hazmat_spill",)
 
 
 # ---------------- verify input: missing-field follow-up ----------------
@@ -83,7 +84,7 @@ def test_operator_fills_missing_location_by_place_name(agent: DispatchAgent) -> 
     assert out.dispatched and out.incident is not None
     assert out.incident.location_name == "G-9"
     assert out.result is not None
-    assert out.result.plan.fired_rules == ["accident_major"]
+    assert out.result.plan.fired_rules == ("accident_major",)
 
 
 def test_operator_fills_missing_fields_by_raw_values(agent: DispatchAgent) -> None:
@@ -102,7 +103,7 @@ def test_both_missing_listed(agent: DispatchAgent) -> None:
 def test_override_replaces_an_extracted_value(agent: DispatchAgent) -> None:
     out = agent.handle("Car crash in G-9, one person hurt", {"injured": 12})
     assert out.result is not None
-    assert out.result.plan.fired_rules == ["mass_casualty", "accident_major"]
+    assert out.result.plan.fired_rules == ("mass_casualty", "accident_major")
 
 
 def test_override_violating_rep_invariant_raises(agent: DispatchAgent) -> None:
@@ -128,30 +129,41 @@ def test_shortfall_is_reported_and_supervisor_notified(agent: DispatchAgent) -> 
     assert "supervisor" in report.splitlines()[-1]
 
 
-def test_postcondition_violation_is_detected(agent: DispatchAgent) -> None:
+@pytest.mark.parametrize(
+    "make, msg",
+    [
+        (lambda r: replace(r, assignments=(r.assignments[0],) * 2), "twice"),
+        (lambda r: replace(r, assignments=()), "shortfall"),
+        (
+            lambda r: replace(
+                r,
+                assignments=(
+                    *r.assignments,
+                    Assignment("AMB-99", "ambulance", "ALS", "X", 1.0),
+                ),
+            ),
+            "more than requested",
+        ),
+    ],
+)
+def test_forged_results_are_rejected_when_built(
+    agent: DispatchAgent, make: Callable[[DispatchResult], object], msg: str
+) -> None:
+    out = agent.handle("Heart attack in Blue Area")
+    assert out.result is not None
+    with pytest.raises(ValueError, match=msg):
+        make(out.result)
+
+
+def test_verify_outcome_catches_a_result_corrupted_after_construction(
+    agent: DispatchAgent,
+) -> None:
     out = agent.handle("Heart attack in Blue Area")
     assert out.result is not None
     a = out.result.assignments[0]
-    forged = replace(out.result, assignments=[a, a])  # same unit twice
+    object.__setattr__(out.result, "assignments", (a, a))  # white-box: bypass RI
     with pytest.raises(OutcomeError, match="twice"):
-        agent.verify_outcome(forged)
-
-
-def test_postcondition_detects_missing_shortfall(agent: DispatchAgent) -> None:
-    out = agent.handle("Heart attack in Blue Area")
-    assert out.result is not None
-    forged = replace(out.result, assignments=[])
-    with pytest.raises(OutcomeError, match="shortfall"):
-        agent.verify_outcome(forged)
-
-
-def test_postcondition_detects_over_assignment(agent: DispatchAgent) -> None:
-    out = agent.handle("Heart attack in Blue Area")
-    assert out.result is not None
-    extra = Assignment("AMB-99", "ambulance", "ALS", "X", 1.0)
-    forged = replace(out.result, assignments=[*out.result.assignments, extra])
-    with pytest.raises(OutcomeError, match="more than requested"):
-        agent.verify_outcome(forged)
+        agent.verify_outcome(out.result)
 
 
 # ---------------- report ----------------

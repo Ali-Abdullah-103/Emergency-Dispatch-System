@@ -12,6 +12,7 @@ from dsl.parser import parse
 from dsl.validator import validate
 from dsl.interpreter import plan_for, eval_expr
 from dsl.ast_nodes import And, Compare, Field, Literal, Matches, Not
+from dsl import db as dsl_db
 from dsl.db import init_db, connect
 from dsl.engine import DispatchEngine, RuleSetInvalid
 from dsl.executor import release_incident
@@ -30,6 +31,26 @@ def db(tmp_path):
 @pytest.fixture
 def engine(db):
     return DispatchEngine.from_file(RULES, db)
+
+
+@pytest.fixture(autouse=True)
+def _close_connections(monkeypatch):
+    """Close every connection a test opens with connect() once the test ends.
+
+    Added in M4: several tests below open connections and never close them
+    (ResourceWarning: unclosed database). The test bodies stay unchanged.
+    """
+    opened = []
+
+    def tracked_connect(path):
+        conn = dsl_db.connect(path)
+        opened.append(conn)
+        return conn
+
+    monkeypatch.setitem(globals(), "connect", tracked_connect)
+    yield
+    for conn in opened:
+        conn.close()
 
 
 # ---------------- lexer ----------------
@@ -246,7 +267,7 @@ def test_missing_field_never_matches():
 )
 def test_each_rule_fires_for_its_scenario(incident, expected_rules):
     prog = parse(RULES.read_text())
-    assert plan_for(prog, incident).fired_rules == expected_rules
+    assert plan_for(prog, incident).fired_rules == tuple(expected_rules)
 
 
 @pytest.mark.parametrize(
@@ -307,7 +328,7 @@ def test_regex_rule_dispatches_hazmat_truck_from_free_text(engine):
             **BLUE_AREA,
         }
     )
-    assert res.plan.fired_rules == ["hazmat_spill"]
+    assert res.plan.fired_rules == ("hazmat_spill",)
     assert any(
         a.kind == "fire_truck" and a.capability == "hazmat" for a in res.assignments
     )
