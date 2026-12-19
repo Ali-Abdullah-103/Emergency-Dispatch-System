@@ -101,3 +101,35 @@ Milestones from PROJECT_SPEC.md §14. One milestone at a time; stop and report a
 4. ~~**(M2)**~~ *Settled, see D7.* `Incident` RI restricts `condition` to cardiac/trauma/breathing/burns/other and requires a non-empty `description`, but the engine accepts free dicts (an existing test uses `condition: "sprain"`; demo incidents have no description). Proposal: the engine keeps accepting dicts (`Incident.as_facts()` feeds it); the RI applies only to agent/API input; `as_facts()` omits `location_name` (not in `INCIDENT_SCHEMA`).
 5. ~~**(M2)**~~ *Settled, see D7.* The §1.1 distances hold only if the gazetteer maps "Blue Area" to the station coordinates `(33.7100, 73.0550)` from `dsl/db.py`. Proposal: gazetteer reuses `dsl.db.STATIONS` for station sectors. (Verified in M1: dispatching the §1.1 facts at those coordinates reproduces the §1.1 rules, units, distances, hospital and notification exactly.)
 6. Spec cross-references are off by one in places (§0.3 "partition table, §11" → §12; §1 "concept map is §12" → §13). Treated as typos.
+
+---
+
+## Infrastructure — local test-and-merge workflow (2026-12-19)
+
+Done directly on `main`, as instructed. This is not a milestone.
+
+**Created**
+- `scripts/check.sh`: black → mypy → pytest `-m "not slow"` with coverage → frontend (`npm ci`, lint, typecheck, test), but only if `frontend/package.json` exists.
+  - `--slow` also runs `pytest -m slow`, where exit code 5 (no tests collected) counts as a pass.
+  - `--python-only` and `--frontend-only` run one half (CI uses them).
+  - It uses `.venv` when present.
+- `.githooks/pre-push` (blocks the push if `check.sh` fails) and `scripts/install-hooks.sh` (`git config core.hooksPath .githooks`). Installed in this clone.
+- `.gitattributes`: `*.sh` and `.githooks/*` keep LF endings.
+- `.github/workflows/ci.yml`: Python 3.12 job running `check.sh --slow --python-only` on every push to `main`.
+  - `hashFiles()` is not allowed in a job-level `if`, so a small detect job sets an output and the frontend job is skipped when there is no `frontend/package.json`.
+- `[tool.coverage]` in `pyproject.toml`, so `pytest --cov` measures all project code except tests, scripts and generated ANTLR files.
+- README "Checks" section rewritten to describe the workflow.
+- The `slow` pytest marker was already registered in M1.
+
+**Decisions**
+- **I1 — Tests first, but no failing commits.** "Never commit if check.sh fails" rules out committing failing tests on their own, as was done in M2 and M3. From now on, tests are written first and committed together with the code that makes them pass. The test-first order shows in the working process, not as a red commit.
+- **I2 — M3 is not on `main` yet.** This work was done on `main` while `m3-antlr` was unmerged. `.gitignore` gets the same lines M3 adds, so it merges cleanly. `.gitattributes` gets one extra line (`.githooks/*`), which will give a small add/add conflict when M3 is merged: keep both lines. README and PROGRESS edits were placed away from M3's lines.
+
+**Checks on `main`**
+
+| Check | Result |
+|---|---|
+| `bash scripts/check.sh` | passed: black (22 files unchanged), mypy (22 files, no issues), 244 passed, coverage 89 % |
+| `bash scripts/check.sh --slow` | passed: no slow tests collected yet (exit 5, treated as a pass) |
+| pre-push hook | `core.hooksPath = .githooks`; the hook was run directly and blocked a deliberately failing check |
+

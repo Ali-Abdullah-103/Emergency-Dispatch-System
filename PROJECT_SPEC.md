@@ -5,13 +5,13 @@
 **Reference model:** ELASPY — github.com/NanneD/ELASPY (Dieleman & Jagtenberg, 2024)
 **Starting code:** Assignment 2 — EDL: An Emergency Dispatch Language (`dsl/`, `rules/`, `tests/`, `demo.py`)
 
-> This document is the single source of truth for the project. It is written to be executed milestone by milestone by Claude Code. Section 0 holds the ground rules; §14 holds the milestones with acceptance criteria.
+> This document is the single source of truth for the project. Section 0 holds the development rules; §14 holds the milestones with acceptance criteria.
 
 ---
 
-## 0. Ground rules for the implementing agent
+## 0. Development rules
 
-1. **Work one milestone at a time (§14), in order.** At the end of each milestone: run the checks, update `PROGRESS.md`, commit, then **stop and report** — do not start the next milestone without being told to.
+1. **Work one milestone at a time (§14), in order.** At the end of each milestone: run the checks, update `PROGRESS.md`, commit, then **stop and review** — the next milestone starts only once the team agrees.
 2. **Never break existing behaviour.** The 57 existing tests (`python -m pytest`) must pass after every milestone. Do not change EDL syntax, the 12 rules in `rules/dispatch_rules.edl`, or the interpreter's combination semantics unless a milestone says so.
 3. **Test-first.** For each new component, write the tests (with a partition table comment, §11) before the implementation, and commit them in the same milestone.
 4. **Definition of done** for every milestone: `python -m pytest` green · `mypy` clean per `mypy.ini` · `black --check .` clean · frontend: `npm run lint && npm run typecheck && npm test` green (from M8) · acceptance criteria in §14 met · `PROGRESS.md` updated.
@@ -19,7 +19,7 @@
 6. **Keep the LLM boxed in.** It never writes SQL, never touches the database, never chooses units (§7).
 7. **Docstrings:** NumPy style (Parameters / Returns / Raises), with explicit preconditions and postconditions for every public function in `agent/`, `runtime/`, `api/`. ADTs document their abstraction function and rep invariant (§9).
 8. **Commits:** one or more per milestone, message format `<area>: <what>` (e.g. `extractor: parse floor numbers`). Do not rewrite history.
-9. If something in this spec is ambiguous or contradicts the code, **ask** instead of guessing; record the decision in `PROGRESS.md` under "Decisions".
+9. If something in this spec is ambiguous or contradicts the code, **raise it with the team** instead of guessing; record the decision in `PROGRESS.md` under "Decisions".
 10. Python ≥ 3.10, Node ≥ 20. Pin dependency versions.
 
 ---
@@ -125,7 +125,7 @@ Existing files stay where they are; new code goes into new packages.
 ├── PROJECT_SPEC.md  PROGRESS.md  README.md  pyproject.toml  mypy.ini  .env.example
 ├── rules/
 │   ├── dispatch_rules.edl          # existing 12 rules — do not edit
-│   └── approved_generated.edl      # rules approved from the AI assistant (new, starts empty)
+│   └── approved_generated.edl      # rules approved via the rule-authoring assistant, §7.3 (new, starts empty)
 ├── grammar/EDL.g4                  # new
 ├── dsl/                            # existing: lexer, parser, ast_nodes, validator, interpreter, executor, db, engine
 │   ├── antlr/                      # generated, committed
@@ -459,7 +459,7 @@ Playwright E2E: reset DB → type the §1.1 sentence → extract → dispatch �
 
 ---
 
-## 16. Risks and open questions (for the team, not the implementing agent)
+## 16. Risks and open questions (for the team)
 
 - **"Agentic AI source requirement":** confirm with the instructor that ELASPY (a simulator) satisfies it, or add an agentic-AI reference.
 - ANTLR generation needs Java on one machine; generated files are committed.

@@ -55,13 +55,33 @@ print(format_report(agent.handle(
 
 ## Checks (definition of done, PROJECT_SPEC.md §0)
 
-```
-python -m pytest          # all tests
-python -m mypy            # static types, configured by mypy.ini
-python -m black --check . # formatting
+`scripts/check.sh` is the single definition of "the checks pass". It runs in Git Bash on Windows as well as on Linux and macOS, stops at the first failure, and exits non-zero:
+
+```bash
+bash scripts/check.sh            # black --check . -> mypy -> pytest -m "not slow" --cov -> frontend*
+bash scripts/check.sh --slow     # ... and also pytest -m slow ("no slow tests" counts as a pass)
 ```
 
-`python -m pytest -m "not slow"` skips long-running tests; `python -m pytest --cov=dsl` reports coverage.
+\* The frontend step (`npm ci`, `npm run lint`, `npm run typecheck`, `npm test` in `frontend/`) runs only once `frontend/package.json` exists. `--python-only` and `--frontend-only` run one half; CI uses them.
+
+**Pre-push hook.** After cloning, run this once:
+
+```bash
+bash scripts/install-hooks.sh    # git config core.hooksPath .githooks
+```
+
+From then on `git push` runs `scripts/check.sh` first and is blocked if it fails.
+
+**Workflow per milestone** (development rules: `PROJECT_SPEC.md` §0):
+
+1. Create the branch `m<N>-<short-name>` from an up-to-date local `main`.
+2. Write the tests (with a partition table), then the code. Run `bash scripts/check.sh` before every commit.
+3. When the milestone is done, run `bash scripts/check.sh --slow` on the branch.
+4. Then `git checkout main`, `git merge --no-ff m<N>-<short-name> -m "merge: M<N> <title>"`, and `bash scripts/check.sh` again on `main`.
+5. If that passes, delete the branch. If any check fails, nothing is merged.
+6. Pushing is manual: `git push origin main`.
+
+**CI (optional).** `.github/workflows/ci.yml` runs the same script on every push to `main`: Python 3.12 with `--slow --python-only`, plus a frontend job that is skipped while there is no `frontend/package.json`.
 
 ## Layout (so far)
 
@@ -77,6 +97,7 @@ python -m black --check . # formatting
 - `agent/extractor.py` — `RuleBasedExtractor`: plain English → incident fields + evidence spans
 - `agent/agent.py` — the agent loop and the dispatch report
 - `tests/` — pytest suite (each file starts with its partition table)
+- `scripts/check.sh`, `scripts/install-hooks.sh`, `.githooks/pre-push`, `.github/workflows/ci.yml` — checks and merge workflow
 
 Regex in rules: `WHEN incident.description MATCHES "(gas|chemical).{0,15}(leak|spill)"` does a case-insensitive regular-expression search of a text field (rule 11, `hazmat_spill`). The validator rejects `MATCHES` on non-text fields and invalid or over-long (> 200 chars) patterns.
 

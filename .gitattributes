@@ -1,0 +1,4 @@
+# Shell scripts must keep LF endings, or bash fails on Windows checkouts
+*.sh text eol=lf
+# Hooks run by bash must keep LF endings too
+.githooks/* text eol=lf

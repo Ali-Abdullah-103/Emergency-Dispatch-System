@@ -30,3 +30,6 @@ test-results/
 .idea/
 .DS_Store
 Thumbs.db
+
+# ANTLR tool jar (download: see scripts/gen_parser.sh)
+tools/*.jar

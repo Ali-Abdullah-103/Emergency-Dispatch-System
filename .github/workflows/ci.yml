@@ -1,0 +1,53 @@
+# Optional cloud copy of the local checks: runs scripts/check.sh on every push
+# to main. The local workflow (scripts/check.sh + pre-push hook) does not
+# depend on it.
+name: CI
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install (dev dependencies from pyproject.toml)
+        run: python -m pip install -e ".[dev]"
+      - name: scripts/check.sh --slow --python-only
+        run: bash scripts/check.sh --slow --python-only
+
+  # hashFiles() cannot be used in a job-level `if`, so a tiny job detects the
+  # frontend and the frontend job is skipped (not failed) when there is none.
+  detect-frontend:
+    name: Detect frontend
+    runs-on: ubuntu-latest
+    outputs:
+      present: ${{ steps.detect.outputs.present }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: detect
+        run: echo "present=${{ hashFiles('frontend/package.json') != '' }}" >> "$GITHUB_OUTPUT"
+
+  frontend:
+    name: Frontend checks
+    needs: detect-frontend
+    if: needs.detect-frontend.outputs.present == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: scripts/check.sh --frontend-only
+        run: bash scripts/check.sh --frontend-only

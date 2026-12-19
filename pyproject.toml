@@ -45,3 +45,11 @@ addopts = "-ra"
 markers = [
     "slow: long-running tests (deselect with '-m \"not slow\"')",
 ]
+
+[tool.coverage.run]
+# `pytest --cov` (scripts/check.sh) measures all project code under the root.
+source = ["."]
+omit = ["tests/*", ".venv/*", "scripts/*", "dsl/antlr/*"]
+
+[tool.coverage.report]
+skip_empty = true
