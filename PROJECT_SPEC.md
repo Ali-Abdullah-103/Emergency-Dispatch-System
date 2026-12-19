@@ -18,7 +18,7 @@
 5. **No network in tests.** LLM calls go through an interface; tests use a fake client. No API keys in the repo — read them from environment variables; provide `.env.example`.
 6. **Keep the LLM boxed in.** It never writes SQL, never touches the database, never chooses units (§7).
 7. **Docstrings:** NumPy style (Parameters / Returns / Raises), with explicit preconditions and postconditions for every public function in `agent/`, `runtime/`, `api/`. ADTs document their abstraction function and rep invariant (§9).
-8. **Commits:** one or more per milestone, message format `<area>: <what>` (e.g. `extractor: parse floor numbers`). Do not rewrite history.
+8. **Commits:** work freely on the milestone branch, then squash it to 1–3 commits before merging: `M<N>: tests — <summary>`, `M<N>: <title>`, and optionally `M<N>: docs — <summary>`. Merge into `main` with `--ff-only` (no merge commits). Infrastructure or fix tasks outside milestones are exactly one commit. **History may be rewritten only on local, unpushed milestone branches; never on `main` or anything that has been pushed.**
 9. If something in this spec is ambiguous or contradicts the code, **raise it with the team** instead of guessing; record the decision in `PROGRESS.md` under "Decisions".
 10. Python ≥ 3.10, Node ≥ 20. Pin dependency versions.
 

@@ -161,7 +161,12 @@ Done directly on `main`, as instructed. This is not a milestone.
 - The `slow` pytest marker was already registered in M1.
 
 **Decisions**
-- **I1 — Tests first, but no failing commits.** "Never commit if check.sh fails" rules out committing failing tests on their own, as was done in M2 and M3. From now on, tests are written first and committed together with the code that makes them pass. The test-first order shows in the working process, not as a red commit.
+- **I1 — Commit policy (revised 2026-12-19).** Commit freely on the milestone branch. When the milestone passes `check.sh --slow`, squash the branch (`git reset --soft main`) into at most three commits:
+  1. `M<N>: tests — …`: tests and test data only. This keeps the test-first evidence and may fail on its own.
+  2. `M<N>: <title>`: the implementation, with docs folded in.
+  3. `M<N>: docs — …`: only for substantial doc changes.
+
+  `check.sh` must pass after the implementation commit. Merge with `--ff-only` (rebase onto `main` first if needed). Infrastructure tasks are one commit. History is rewritten only on local, unpushed milestone branches (`PROJECT_SPEC.md` §0 rule 8). This replaces the earlier rule "no failing commits; tests committed with their code".
 - **I2 — M3 is not on `main` yet.** This work was done on `main` while `m3-antlr` was unmerged. `.gitignore` gets the same lines M3 adds, so it merges cleanly. `.gitattributes` gets one extra line (`.githooks/*`), which will give a small add/add conflict when M3 is merged: keep both lines. README and PROGRESS edits were placed away from M3's lines.
 
 **Checks on `main`**

@@ -85,12 +85,17 @@ From then on `git push` runs `scripts/check.sh` first and is blocked if it fails
 
 **Workflow per milestone** (development rules: `PROJECT_SPEC.md` §0):
 
-1. Create the branch `m<N>-<short-name>` from an up-to-date local `main`.
-2. Write the tests (with a partition table), then the code. Run `bash scripts/check.sh` before every commit.
+1. Create the branch `m<N>-<short-name>` from an up-to-date local `main`. Commit as often as you like while working.
+2. Write the tests (with a partition table), then the code.
 3. When the milestone is done, run `bash scripts/check.sh --slow` on the branch.
-4. Then `git checkout main`, `git merge --no-ff m<N>-<short-name> -m "merge: M<N> <title>"`, and `bash scripts/check.sh` again on `main`.
-5. If that passes, delete the branch. If any check fails, nothing is merged.
-6. Pushing is manual: `git push origin main`.
+4. Squash the branch with `git reset --soft main` into 1–3 commits:
+   - `M<N>: tests — <summary>` (tests only; may fail on its own),
+   - `M<N>: <title>` (the implementation, with docs),
+   - optionally `M<N>: docs — <summary>`.
+5. `bash scripts/check.sh` must pass after the implementation commit.
+6. Merge with `git merge --ff-only m<N>-<short-name>` (rebase onto `main` first if it moved). No merge commits. Run `bash scripts/check.sh` on `main`, then delete the branch.
+7. If any check fails, nothing is merged.
+8. History is rewritten only on local, unpushed milestone branches, never on `main` or anything pushed. Infrastructure tasks are one commit. Pushing is manual: `git push origin main`.
 
 **CI (optional).** `.github/workflows/ci.yml` runs the same script on every push to `main`: Python 3.12 with `--slow --python-only`, plus a frontend job that is skipped while there is no `frontend/package.json`.
 
