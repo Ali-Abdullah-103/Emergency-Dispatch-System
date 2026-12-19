@@ -9,7 +9,7 @@ import io
 import os
 import sys
 from dsl.engine import DispatchEngine
-from dsl.db import init_db
+from dsl.db import reset_db
 from dsl.ast_nodes import pretty
 from runtime import race_lab
 
@@ -81,12 +81,7 @@ def main():
     if "--race" in sys.argv:
         race_demo()
         return
-    if os.path.exists(DB):
-        os.remove(DB)
-    for ext in ("-wal", "-shm"):
-        if os.path.exists(DB + ext):
-            os.remove(DB + ext)
-    init_db(DB)
+    reset_db(DB)
 
     engine = DispatchEngine.from_file(RULES, DB)
     print(f"Loaded and validated {len(engine.program.rules)} rules.\n")

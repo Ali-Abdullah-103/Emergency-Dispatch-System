@@ -23,8 +23,14 @@ class RuleSetInvalid(Exception):
 
 
 class DispatchEngine:
-    def __init__(self, source: str, db_path: str, bus: EventBus | None = None):
-        self.program = parse(source)  # syntax
+    def __init__(
+        self,
+        source: str,
+        db_path: str,
+        bus: EventBus | None = None,
+        parser: str = "handwritten",
+    ):
+        self.program = parse(source, parser=parser)  # syntax
         errors = validate(self.program)  # static semantics / specs
         if errors:
             raise RuleSetInvalid(errors)
@@ -32,8 +38,17 @@ class DispatchEngine:
         self.bus = bus or default_bus()
 
     @classmethod
-    def from_file(cls, path, db_path, bus: EventBus | None = None) -> "DispatchEngine":
-        return cls(Path(path).read_text(encoding="utf-8"), db_path, bus=bus)
+    def from_file(
+        cls,
+        path,
+        db_path,
+        bus: EventBus | None = None,
+        parser: str = "handwritten",
+    ) -> "DispatchEngine":
+        """Load rules from a file; `parser` is "handwritten" or "antlr"."""
+        return cls(
+            Path(path).read_text(encoding="utf-8"), db_path, bus=bus, parser=parser
+        )
 
     def handle(self, incident: dict) -> DispatchResult:
         return dispatch(self.db_path, self.program, incident, bus=self.bus)

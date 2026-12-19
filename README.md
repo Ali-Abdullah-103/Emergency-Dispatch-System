@@ -39,9 +39,9 @@ python demo.py --ast      # same, and print the AST of rule 'cardiac_arrest'
 python demo.py --race     # concurrency demo: unsafe executor (conflicts), then safe (0)
 ```
 
-The demo recreates `demo.db` (SQLite) in the project folder on every run.
+The demo recreates `demo.db` (SQLite) in the project folder on every run. `--race` uses only temporary databases.
 
-Agent from Python (the CLI arrives in M6):
+Agent from Python:
 
 ```python
 from agent.agent import DispatchAgent, format_report
@@ -53,6 +53,41 @@ agent = DispatchAgent(DispatchEngine.from_file("rules/dispatch_rules.edl", "demo
 print(format_report(agent.handle(
     "Fire on the 14th floor of a building in Blue Area, 2 people injured and one trapped")))
 ```
+
+## Using the CLI
+
+```
+python cli.py                         # interactive: describe an emergency, get a dispatch
+python cli.py --status                # fleet table, then pending requests (oldest first)
+python cli.py --release INC-0003      # free the incident's units; they serve the queue FCFS
+python cli.py --discharge INC-0003    # return the incident's hospital bed
+python cli.py --reset                 # delete and re-seed the database
+python cli.py --parser antlr          # use the ANTLR parser (default: handwritten)
+```
+
+The CLI keeps its state in `edl.db` next to `cli.py`, which is created and seeded on first use. Use `--db PATH` or the `EDL_DB` environment variable to choose another file, and `--rules PATH` for another rule file. `--parser`, `--db` and `--rules` work with every command; the commands themselves are used one at a time.
+
+In interactive mode, type a description and press Enter. The CLI shows what it extracted and the words that support each fact, then dispatches:
+
+```
+> Car crash, three people injured
+Extracted  : type=accident injured=3
+Evidence   : type=accident  "crash"
+             injured=3  "three people injured"
+Missing    : location
+Location (place name or sector, e.g. Blue Area or G-9/2): G-9
+Incident ID: INC-0001
+Incident   : type=accident injured=3 location=G-9 (33.6930, 73.0310)
+Rules fired: accident_major
+Assigned   : AMB-03 ambulance [ALS] Blue Area 2.9 km
+             ...
+Hospital   : PIMS Islamabad (trauma), 2.0 km
+```
+
+- If the type or the location is missing, the CLI asks for it. A blank answer cancels the incident.
+- Unmet unit requests are listed as `Shortfall` and `Queued` lines. Releasing another incident serves them, oldest first.
+- Type `quit` or `exit`, or press Ctrl+C, to leave.
+- Exit codes: 0 for success, 1 for an error such as an unknown incident id, 2 for a usage error.
 
 ## Regenerating the ANTLR parser
 
@@ -110,9 +145,11 @@ From then on `git push` runs `scripts/check.sh` first and is blocked if it fails
 - `dsl/validator.py` — static checks ("specs") on the AST
 - `dsl/interpreter.py` — evaluation → dispatch plan
 - `dsl/executor.py`, `dsl/db.py` — transactional execution on SQLite (dispatch, release serving the queue, discharge)
-- `dsl/engine.py` — facade: load + validate rules, dispatch, release and discharge incidents
+- `cli.py` — command-line interface (input and output only)
+- `dsl/engine.py` — facade: load + validate rules (either parser), dispatch, release and discharge incidents
 - `runtime/pending.py` — pending FCFS queue of unmet unit requests
 - `runtime/events.py` — thread-safe event bus (one queue per subscriber)
+- `runtime/queries.py` — read-only views: fleet, pending requests, incident lookup
 - `runtime/dispatcher.py` — the two concurrency models: message passing (`Dispatcher`, worker threads, sentinel shutdown) and shared memory
 - `runtime/unsafe_executor.py` — deliberately racy executor; refuses any database but a prepared temporary one
 - `runtime/race_lab.py` — runs safe/unsafe experiments on a temporary database, `RaceReport`

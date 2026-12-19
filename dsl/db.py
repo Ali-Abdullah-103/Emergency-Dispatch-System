@@ -6,6 +6,7 @@ assignment per resource, whatever the application code does.
 """
 
 import math
+import os
 import sqlite3
 
 SCHEMA = """
@@ -169,3 +170,15 @@ def init_db(path: str, seed: bool = True) -> None:
             )
         conn.execute("COMMIT")
     conn.close()
+
+
+def reset_db(path: str) -> None:
+    """Delete the database (and its WAL side files) and create it freshly seeded.
+
+    Pre: no connection to `path` is open. Post: the database holds exactly the
+    seeded fleet and hospitals; no incidents, assignments or pending requests.
+    """
+    for suffix in ("", "-wal", "-shm"):
+        if os.path.exists(path + suffix):
+            os.remove(path + suffix)
+    init_db(path)

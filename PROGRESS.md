@@ -9,7 +9,7 @@ Milestones from PROJECT_SPEC.md §14. One milestone at a time; stop and report a
 | M3 | ANTLR grammar, visitor, error listener | ✅ done (2026-12-19) |
 | M4 | Pending queue, `incident_hospital`, discharge, event bus, frozen plan/result | ✅ done (2026-12-19) |
 | M5 | Dispatcher, unsafe executor, race lab | ✅ done (2026-12-19) |
-| M6 | CLI | ⬜ |
+| M6 | CLI | ✅ done (2026-12-19) |
 | M7 | FastAPI backend + WebSocket | ⬜ |
 | M8 | Frontend pages 1–3 | ⬜ |
 | M9 | Frontend pages 4–5 | ⬜ |
@@ -17,6 +17,40 @@ Milestones from PROJECT_SPEC.md §14. One milestone at a time; stop and report a
 | M11 | Rule-authoring assistant | ⬜ |
 | M12 | Docs | ⬜ |
 | M13 | DFA lexer (optional) | ⬜ |
+
+---
+
+## M6 — CLI
+
+**Done**
+- Tests first: `tests/test_cli.py` drives `cli.main(argv, stdin, stdout)` with scripted input, and a subprocess for the real-terminal cases. `tests/test_queries.py` covers the new read-only queries and `reset_db`.
+- `cli.py` (argparse, standard library only):
+  - interactive mode: extraction with its evidence, follow-up questions for a missing type or location, then the dispatch report with incident id, queued requests and shortfalls;
+  - `--status`, `--release`, `--discharge`, `--reset`, and `--parser antlr|handwritten`;
+  - `--db` / `EDL_DB` and `--rules` options.
+  - It only reads input and prints; all the work is done by `DispatchAgent`, `DispatchEngine` and `runtime`.
+- New helpers so that `cli.py` stays free of logic:
+  - `runtime/queries.py`: `fleet`, `pending` and `incident_exists`, read-only. The M7 API will reuse them.
+  - `dsl.db.reset_db`, which `demo.py` now uses too.
+  - `DispatchEngine(..., parser=...)`.
+- README: "Using the CLI" section.
+
+**Acceptance**
+- **Every §6.10 command** works end to end, checked through `main()` and in a real subprocess.
+- **Required cases:** a missing-field follow-up (including an unknown place, which is asked again, and a blank answer, which cancels), an unknown incident id (exit 1, for both `--release` and `--discharge`), and the §1.1 sentence, which prints exactly the §1.1 report with both parsers.
+- **Encoding:** the output is ASCII. A session with a cp1252 stdout and an em dash and an emoji in the input runs cleanly.
+- **Demo:** `demo.py --ast` and `demo.py --race` still pass their tests.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `bash scripts/check.sh --slow` | All checks passed (slow: 1000 safe race-lab runs, 8 min 45 s) |
+| `python -m pytest -m "not slow"` | 502 passed (469 from M5 + 33 new), no warnings |
+| Coverage | `cli.py` 94 %, `runtime/queries.py` 97 %, total 93 % |
+| `python -m mypy` | Success: no issues found in 47 source files |
+
+No new bugs were found in M6.
 
 ---
 
@@ -216,6 +250,11 @@ No new bugs were found in M5.
 - **D29 (M5) — Claim log = the run's event bus.** Both executors publish a `unit_assigned` event for each unit they believe they claimed. The lab subscribes a private `EventBus` and reads the log back in publication order. When a third incident claims a held unit, the conflict names the incident that held it last, so three claimants give two conflicts. `double_assignments` is `len(conflicts)`. This equals the database count (active assignment rows minus distinct units), which is reported as `db_double_assignments`.
 - **D30 (M5) — Unsafe executor details.** Incident ids are created by a single `INSERT … SELECT COUNT(*)+1` statement. One statement is atomic in SQLite, so the only race left is the unit claim being demonstrated, not duplicate incident ids. The default race window is 5 ms, and `run(..., unsafe_sleep_s=...)` can change it.
 - **D31 (M5) — Parameter limits:** threads 1..64, incidents 1..1000, fleet_size 1..200. Defaults: 8 threads, 40 incidents, fleet 12, safe executor, shared memory, seed 0. These are also the defaults the M7 API (`POST /api/race/run`) will use.
+- **D32 (M6) — CLI database.** The CLI uses `edl.db` next to `cli.py` (git-ignored like every `*.db`), or `--db` / `EDL_DB`. It is created and seeded on first use and kept between runs, so `--release` and `--discharge` act on earlier dispatches. `demo.py` keeps its own `demo.db`, which it recreates on every run.
+- **D33 (M6) — One command per call.** `--status`, `--release`, `--discharge` and `--reset` are mutually exclusive. With none of them the CLI is interactive. `--parser`, `--db` and `--rules` combine with any command. `--parser` does not affect `--status` and `--reset`, which load no rules.
+- **D34 (M6) — Follow-up questions.** The CLI asks only for the facts the agent reports missing (type, location). It checks the answer itself: the type must be one of `TYPES`, and the place must be known to the gazetteer. Otherwise it asks again. A blank answer or end of input cancels the incident, and nothing is written. The CLI dispatches without a confirmation step (§6.10: "type emergency -> extraction -> dispatch").
+- **D35 (M6) — Exit codes and messages.** 0 for success, including "nothing to release" and "no bed held"; 1 for an unknown incident id or rules that do not load; 2 for argparse usage errors. Messages go to stdout so that a scripted session reads in order.
+- **D36 (M6) — Windows consoles.** The CLI's own text is ASCII. On a real console, stdin and stdout are switched to `errors="replace"`, so neither unencodable output nor undecodable input can crash a session (BUG-001).
 
 ## Open questions (to settle before the milestone named)
 
