@@ -1,0 +1,40 @@
+{"id": 1, "tags": ["spec"], "text": "Fire on the 14th floor of a building in Blue Area, 2 people injured and one trapped", "expected": {"type": "fire", "floors": 14, "injured": 2, "trapped": true, "location_name": "Blue Area"}}
+{"id": 2, "tags": ["medical", "cardiac"], "text": "My father is having a heart attack in F-6", "expected": {"type": "medical", "condition": "cardiac", "location_name": "F-6"}}
+{"id": 3, "tags": ["medical", "word_num"], "text": "Elderly man collapsed and is not breathing near Faisal Mosque", "expected": {"type": "medical", "condition": "cardiac", "location_name": "Faisal Mosque"}}
+{"id": 4, "tags": ["accident", "word_num"], "text": "Car crash in G-9, three people injured", "expected": {"type": "accident", "injured": 3, "location_name": "G-9"}}
+{"id": 5, "tags": ["subsector"], "text": "Serious collision at G-9/2, 5 victims hurt", "expected": {"type": "accident", "severity": "high", "injured": 5, "location_name": "G-9/2"}}
+{"id": 6, "tags": ["chemical", "hazmat"], "text": "Strong smell of gas leaking near G-9 market", "expected": {"type": "chemical", "hazmat": true, "building": "commercial", "location_name": "G-9"}}
+{"id": 7, "tags": ["chemical", "industrial"], "text": "Chemical spill at a factory in I-9, two workers injured", "expected": {"type": "chemical", "hazmat": true, "building": "industrial", "injured": 2, "location_name": "I-9"}}
+{"id": 8, "tags": ["crime", "armed"], "text": "Armed robbery at a bank in Blue Area", "expected": {"type": "crime", "armed": true, "building": "commercial", "location_name": "Blue Area"}}
+{"id": 9, "tags": ["crime", "alias"], "text": "Shooting reported near Saddar", "expected": {"type": "crime", "armed": true, "location_name": "Saddar RWP"}}
+{"id": 10, "tags": ["crime", "unarmed"], "text": "Break-in at a house in E-11", "expected": {"type": "crime", "building": "residential", "location_name": "E-11"}}
+{"id": 11, "tags": ["fire", "building"], "text": "Blaze inside an apartment in F-10, 4 people hurt", "expected": {"type": "fire", "building": "residential", "injured": 4, "location_name": "F-10"}}
+{"id": 12, "tags": ["fire", "landmark"], "text": "Smoke and flames coming from Centaurus Mall, people trapped", "expected": {"type": "fire", "building": "commercial", "trapped": true, "location_name": "Centaurus"}}
+{"id": 13, "tags": ["fire", "severity"], "text": "Minor kitchen fire in a flat in F-8, no injuries", "expected": {"type": "fire", "severity": "low", "building": "residential", "injured": 0, "location_name": "F-8"}}
+{"id": 14, "tags": ["multi_type"], "text": "Car crash caused a fire in I-8, one person trapped", "expected": {"type": "fire", "trapped": true, "location_name": "I-8"}}
+{"id": 15, "tags": ["multi_type"], "text": "Gas leak and fire at a warehouse in Chak Shahzad", "expected": {"type": "chemical", "hazmat": true, "building": "industrial", "location_name": "Chak Shahzad"}}
+{"id": 16, "tags": ["multi_type"], "text": "Accident after shooting in Bahria Town, two injured", "expected": {"type": "crime", "armed": true, "injured": 2, "location_name": "Bahria Town"}}
+{"id": 17, "tags": ["missing_location"], "text": "Severe car accident, four people injured", "expected": {"type": "accident", "severity": "high", "injured": 4}, "missing": ["location"]}
+{"id": 18, "tags": ["missing_location"], "text": "Someone is having chest pain and is unconscious", "expected": {"type": "medical", "condition": "cardiac"}, "missing": ["location"]}
+{"id": 19, "tags": ["missing_type"], "text": "Urgent help needed near Zero Point right now", "expected": {"location_name": "Zero Point"}, "missing": ["type"]}
+{"id": 20, "tags": ["missing_both"], "text": "Please send someone immediately", "expected": {}, "missing": ["type", "location"]}
+{"id": 21, "tags": ["landmark", "medical"], "text": "Young woman fainted outside PIMS Hospital", "expected": {"type": "medical", "location_name": "PIMS"}}
+{"id": 22, "tags": ["landmark", "medical"], "text": "Child choking near Aabpara Market", "expected": {"type": "medical", "condition": "breathing", "location_name": "Aabpara"}}
+{"id": 23, "tags": ["subsector", "fire"], "text": "Building fire on the 6th floor in F-7/2, 3 injured", "expected": {"type": "fire", "floors": 6, "injured": 3, "location_name": "F-7/2"}}
+{"id": 24, "tags": ["subsector", "crime"], "text": "Knife assault near G-6/3", "expected": {"type": "crime", "armed": true, "location_name": "G-6/3"}}
+{"id": 25, "tags": ["floors", "commercial"], "text": "Critical fire on the 20-storey office plaza in F-11", "expected": {"type": "fire", "severity": "high", "floors": 20, "building": "commercial", "location_name": "F-11"}}
+{"id": 26, "tags": ["accident", "trauma"], "text": "Motorbike hit by a truck at Faizabad, rider bleeding", "expected": {"type": "accident", "condition": "trauma", "location_name": "Faizabad"}}
+{"id": 27, "tags": ["accident", "overturned"], "text": "Bus overturned near Rawal Lake, 10 people injured", "expected": {"type": "accident", "injured": 10, "location_name": "Rawal Lake"}}
+{"id": 28, "tags": ["crime", "landmark"], "text": "Mugging reported in Raja Bazaar", "expected": {"type": "crime", "location_name": "Raja Bazaar"}}
+{"id": 29, "tags": ["landmark", "accident"], "text": "Multiple car collision at Committee Chowk, 6 casualties", "expected": {"type": "accident", "injured": 6, "location_name": "Committee Chowk"}}
+{"id": 30, "tags": ["medical", "burns"], "text": "Factory fire in I-10, three workers with severe burns", "expected": {"type": "fire", "severity": "high", "building": "industrial", "condition": "burns", "location_name": "I-10"}}
+{"id": 31, "tags": ["word_num", "crime"], "text": "Stabbing at a shop in G-10, two victims wounded", "expected": {"type": "crime", "armed": true, "building": "commercial", "injured": 2, "location_name": "G-10"}}
+{"id": 32, "tags": ["typo"], "text": "Big fier on 3rd floor in G-11 home", "expected": {"type": "fire", "floors": 3, "building": "residential", "location_name": "G-11"}}
+{"id": 33, "tags": ["typo"], "text": "Accidnt near D-12, 2 ppl injurd", "expected": {"type": "accident", "injured": 2, "location_name": "D-12"}}
+{"id": 34, "tags": ["fuel", "hazmat"], "text": "Major fuel spill near H-8 office", "expected": {"type": "chemical", "hazmat": true, "severity": "high", "building": "commercial", "location_name": "H-8"}}
+{"id": 35, "tags": ["medical", "breathing"], "text": "Man having difficulty breathing at H-9", "expected": {"type": "medical", "condition": "breathing", "location_name": "H-9"}}
+{"id": 36, "tags": ["roman_urdu"], "text": "Blue Area mein building mein fire lag gayi hai, 2 people injured", "expected": {"type": "fire", "injured": 2, "location_name": "Blue Area"}}
+{"id": 37, "tags": ["roman_urdu"], "text": "G-9 mein car crash ho gaya hai, ek banda trapped hai", "expected": {"type": "accident", "trapped": true, "location_name": "G-9"}}
+{"id": 38, "tags": ["roman_urdu"], "text": "F-6 mein ek shop par robbery hui hai, gun bhi hai", "expected": {"type": "crime", "armed": true, "building": "commercial", "location_name": "F-6"}}
+{"id": 39, "tags": ["roman_urdu"], "text": "Saddar ke paas gas leak ho rahi hai, jaldi help bhejein", "expected": {"type": "chemical", "hazmat": true, "location_name": "Saddar RWP"}}
+{"id": 40, "tags": ["roman_urdu"], "text": "I-8 mein uncle ko heart attack hua hai, please jaldi ambulance", "expected": {"type": "medical", "condition": "cardiac", "location_name": "I-8"}}

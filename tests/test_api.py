@@ -192,6 +192,49 @@ def test_extract_llm_returns_503(client: TestClient) -> None:
     assert "LLM" in resp.json()["detail"]
 
 
+def test_extract_llm_enabled_when_configured(tmp_path: Path) -> None:
+    from agent.llm.client import FakeLLMClient
+    from agent.llm_extractor import LLMExtractor
+
+    fake = FakeLLMClient(
+        [
+            {
+                "fields": {
+                    "type": "fire",
+                    "floors": 14,
+                    "injured": 2,
+                    "trapped": True,
+                    "location_name": "Blue Area",
+                },
+                "evidence": [
+                    {"field": "type", "value": "fire", "text": "Fire"},
+                    {"field": "floors", "value": 14, "text": "14th floor"},
+                    {"field": "location", "value": "Blue Area", "text": "Blue Area"},
+                    {"field": "injured", "value": 2, "text": "2 people injured"},
+                    {"field": "trapped", "value": True, "text": "trapped"},
+                ],
+            }
+        ]
+    )
+    app = create_app(
+        db_path=str(tmp_path / "llm.db"),
+        rules_path=str(RULES),
+        bus=EventBus(),
+        llm_extractor=LLMExtractor(fake),
+    )
+    c = TestClient(app)
+
+    health = c.get("/api/health").json()
+    assert health["llm_enabled"] is True
+
+    resp = c.post("/api/extract", json={"text": SPEC_SENTENCE, "extractor": "llm"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["source"] == "llm"
+    assert body["fields"]["type"] == "fire"
+    assert body["incident"]["location_name"] == "Blue Area"
+
+
 def test_extract_unknown_extractor_returns_422(client: TestClient) -> None:
     resp = client.post(
         "/api/extract", json={"text": SPEC_SENTENCE, "extractor": "magic"}
