@@ -201,5 +201,77 @@ export interface components {
       parser_default: string;
       rules_loaded: number;
     };
+    RuleValidateRequest: {
+      source: string;
+      parser?: "handwritten" | "antlr";
+    };
+    RuleErrorOut: {
+      line: number;
+      col: number | null;
+      message: string;
+      rule: string | null;
+    };
+    RuleValidateResponse: {
+      valid: boolean;
+      parser: "handwritten" | "antlr";
+      errors: components["schemas"]["RuleErrorOut"][];
+      ast: AstNode | null;
+    };
+    RaceRunRequest: {
+      threads?: number;
+      incidents?: number;
+      fleet_size?: number;
+      executor?: "safe" | "unsafe";
+      model?: "shared_memory" | "message_passing";
+      seed?: number;
+    };
+    RaceConflictOut: {
+      unit: string;
+      incident_a: string;
+      incident_b: string;
+    };
+    RaceReportOut: {
+      threads: number;
+      incidents: number;
+      fleet_size: number;
+      executor: string;
+      model: string;
+      seed: number;
+      double_assignments: number;
+      db_double_assignments: number;
+      conflicts: components["schemas"]["RaceConflictOut"][];
+      shortfalls: number;
+      elapsed_ms: number;
+      errors: string[];
+    };
   };
 }
+
+export type AstNode =
+  | { type: "Program"; rules: AstNode[] }
+  | {
+      type: "Rule";
+      name: string;
+      priority: number;
+      line: number;
+      condition: AstNode;
+      dispatch: AstNode | null;
+      within_km: number | null;
+      route: AstNode | null;
+      fallback_km: number | null;
+      notify: string[];
+    }
+  | { type: "Dispatch"; requests: AstNode[] }
+  | {
+      type: "ResourceRequest";
+      count: number;
+      kind: string;
+      capability: string | null;
+    }
+  | { type: "Route"; unit: string | null }
+  | { type: "And" | "Or"; left: AstNode; right: AstNode }
+  | { type: "Not"; operand: AstNode }
+  | { type: "Compare"; op: string; left: AstNode; right: AstNode }
+  | { type: "Matches"; target: AstNode; pattern: string }
+  | { type: "Field"; path: string[]; line: number }
+  | { type: "Literal"; value: string | number | boolean };

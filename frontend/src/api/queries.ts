@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type ExtractRequest, type IncidentIn } from "./client";
+import {
+  api,
+  type ExtractRequest,
+  type IncidentIn,
+  type RaceRunRequest,
+  type RuleValidateRequest,
+} from "./client";
 
 export const queryKeys = {
   health: ["health"] as const,
@@ -86,5 +92,17 @@ export function useDischargeMutation() {
       void qc.invalidateQueries({ queryKey: queryKeys.hospitals });
       void qc.invalidateQueries({ queryKey: queryKeys.incidents });
     },
+  });
+}
+
+export function useValidateRulesMutation() {
+  return useMutation({
+    mutationFn: (body: RuleValidateRequest) => api.validateRules(body),
+  });
+}
+
+export function useRunRaceMutation() {
+  return useMutation({
+    mutationFn: (body: RaceRunRequest) => api.runRace(body),
   });
 }

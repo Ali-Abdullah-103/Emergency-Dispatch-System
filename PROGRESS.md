@@ -12,11 +12,41 @@ Milestones from PROJECT_SPEC.md §14. One milestone at a time; stop and report a
 | M6 | CLI | ✅ done (2026-12-19) |
 | M7 | FastAPI backend + WebSocket | ✅ done (2026-12-20) |
 | M8 | Frontend pages 1–3 | ✅ done (2026-12-20) |
-| M9 | Frontend pages 4–5 | ⬜ |
+| M9 | Frontend pages 4–5 | ✅ done (2026-12-20) |
 | M10 | LLM client, `LLMExtractor`, evaluation | ⬜ |
 | M11 | Rule-authoring assistant | ⬜ |
 | M12 | Docs | ⬜ |
 | M13 | DFA lexer (optional) | ⬜ |
+
+---
+
+## M9 — Frontend pages 4–5
+
+**Done (on `m9-labs`)**
+- Zero new npm dependencies (`package.json` and `package-lock.json` unchanged; see D47).
+- API types & hooks: extended `frontend/src/api/schema.ts` with `AstNode`, `RuleValidate*`, and `Race*` types; added `validateRules` / `runRace` in `client.ts` and mutation hooks in `queries.ts`.
+- Page 4 — Rules lab (`RulesLabPage.tsx`):
+  - `src/edl/tokenizer.ts`: regex-based EDL tokenizer mirroring `dsl/lexer.py` (all keywords, operators, strings, numbers, `#` comments, whitespace preserved).
+  - `src/components/EdlEditor.tsx`: line-numbered editor with synchronized highlight overlay, read-only mode for `dispatch_rules.edl`, editable scratch buffer, error line highlights/gutter markers, and `jumpTo(line, col)`.
+  - `src/components/AstTree.tsx`: collapsible recursive AST tree viewer with `astsEqual()` deep comparison.
+  - Validate runs both parsers (`handwritten` and `antlr`) and displays `"ASTs identical ✓"` when their ASTs match, clickable error items jumping to line/col, and an M11 placeholder card for the AI rule assistant.
+- Page 5 — Concurrency lab (`ConcurrencyLabPage.tsx`):
+  - Sliders matching `runtime/race_lab.py` bounds (threads, incidents, fleet size), seed input, executor (`safe` / `unsafe`) and model (`shared_memory` / `message_passing`) toggles, big double-assignment counter (red if `> 0`, green if `0`), DB cross-check, shortfalls, elapsed ms, and conflicts table.
+  - `src/components/RaceChart.tsx`: responsive SVG bar chart comparing double assignments and shortfalls across repeated runs with hover tooltips and Clear history.
+- Navigation: activated `/rules` and `/concurrency` links in `Layout.tsx` and `App.tsx`; removed `ComingSoonPage.tsx`.
+- Tests first: `tokenizer.test.ts`, `AstTree.test.tsx`, `RulesLabPage.test.tsx`, and `ConcurrencyLabPage.test.tsx` (each with a partition table).
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `bash scripts/check.sh --python-only` | All checks passed (`black`: 54 unchanged, `mypy`: 59 files clean, `pytest -m "not slow"`: 552 passed, 1 skipped, coverage 94 %) |
+| `npm run lint` | 0 errors, 0 warnings |
+| `npm run typecheck` | 0 errors (`strict: true`) |
+| `npm test` | 8/8 files (20/20 tests) passed |
+| `npm run build` | Production bundle built cleanly (`dist/`) |
+
+No new bugs were found in M9.
 
 ---
 
@@ -332,6 +362,7 @@ No new bugs were found in M5.
 - **D44 (M8) — `GET /api/places` endpoint.** Added a small read-only endpoint exposing `agent.gazetteer.all_places()` so the Dispatch console's missing-location picker stays driven by the backend instead of hardcoding coordinates in the frontend.
 - **D45 (M8) — Rule priorities and stations derived from existing APIs.** Rule priorities in the Dispatch console result panel are looked up from `GET /api/rules`; map station markers are grouped from `GET /api/fleet`.
 - **D46 (M8) — Vite proxy and E2E script split.** Vite proxies `/api` and `/ws` to `localhost:8000` in dev; Playwright runs via `npm run test:e2e` rather than `npm test` so `scripts/check.sh` stays fast and self-contained with Vitest.
+- **D47 (M9) — Zero-dependency Rules lab editor and Race chart.** Rather than installing `@monaco-editor/react` and `recharts`, M9 uses a custom regex-based EDL syntax-highlighting editor overlay (`src/edl/tokenizer.ts` + `EdlEditor.tsx`) with line/column error markers and a responsive SVG bar chart (`RaceChart.tsx`). Keeps `package.json` and `package-lock.json` unchanged, works offline, and keeps builds/tests fast.
 
 ## Open questions (to settle before the milestone named)
 

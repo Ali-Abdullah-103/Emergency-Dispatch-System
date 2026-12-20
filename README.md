@@ -202,7 +202,7 @@ From then on `git push` runs `scripts/check.sh` first and is blocked if it fails
 - `runtime/events.py` — thread-safe event bus (one queue per subscriber)
 - `runtime/queries.py` — read-only views: fleet, fleet coordinates, hospitals, incidents, pending requests, incident lookup
 - `api/` — FastAPI backend (`main.py`, `deps.py`, `schemas.py`, `serialize.py`, `routers/`), REST endpoints (including `GET /api/places`) and `WS /ws/events`
-- `frontend/` — React + TypeScript (strict) + Vite + Tailwind CSS UI: Dispatch console, Live map (React-Leaflet), Fleet & queue, Vitest tests, and Playwright E2E test
+- `frontend/` — React + TypeScript (strict) + Vite + Tailwind CSS UI: Dispatch console, Live map (React-Leaflet), Fleet & queue, Rules lab (EDL highlighter, line/col errors, handwritten vs ANTLR AST tree), Concurrency lab (SVG history chart, conflict table), Vitest tests, and Playwright E2E test
 - `runtime/dispatcher.py` — the two concurrency models: message passing (`Dispatcher`, worker threads, sentinel shutdown) and shared memory
 - `runtime/unsafe_executor.py` — deliberately racy executor; refuses any database but a prepared temporary one
 - `runtime/race_lab.py` — runs safe/unsafe experiments on a temporary database, `RaceReport`

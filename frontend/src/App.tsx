@@ -1,10 +1,11 @@
 import { Route, Routes } from "react-router-dom";
 import { useEventStream } from "./api/useEvents";
 import { Layout } from "./components/Layout";
-import { ComingSoonPage } from "./pages/ComingSoonPage";
+import { ConcurrencyLabPage } from "./pages/ConcurrencyLabPage";
 import { DispatchConsolePage } from "./pages/DispatchConsolePage";
 import { FleetQueuePage } from "./pages/FleetQueuePage";
 import { LiveMapPage } from "./pages/LiveMapPage";
+import { RulesLabPage } from "./pages/RulesLabPage";
 
 export function App() {
   const { status, servedFlashes } = useEventStream();
@@ -18,24 +19,8 @@ export function App() {
           path="/fleet"
           element={<FleetQueuePage servedFlashes={servedFlashes} />}
         />
-        <Route
-          path="/rules"
-          element={
-            <ComingSoonPage
-              title="Rules lab"
-              description="Monaco EDL editor, line/column validation markers, and ANTLR vs handwritten AST comparison."
-            />
-          }
-        />
-        <Route
-          path="/concurrency"
-          element={
-            <ComingSoonPage
-              title="Concurrency lab"
-              description="Safe vs unsafe executor experiments across shared-memory and message-passing models."
-            />
-          }
-        />
+        <Route path="/rules" element={<RulesLabPage />} />
+        <Route path="/concurrency" element={<ConcurrencyLabPage />} />
       </Routes>
     </Layout>
   );

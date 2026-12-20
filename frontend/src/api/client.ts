@@ -15,6 +15,12 @@ export type IncidentRecord = components["schemas"]["IncidentRecordOut"];
 export type PendingRequest = components["schemas"]["PendingRequestOut"];
 export type RuleSummary = components["schemas"]["RuleSummaryOut"];
 export type RulesListResponse = components["schemas"]["RulesListResponse"];
+export type RuleValidateRequest = components["schemas"]["RuleValidateRequest"];
+export type RuleError = components["schemas"]["RuleErrorOut"];
+export type RuleValidateResponse = components["schemas"]["RuleValidateResponse"];
+export type RaceRunRequest = components["schemas"]["RaceRunRequest"];
+export type RaceConflict = components["schemas"]["RaceConflictOut"];
+export type RaceReport = components["schemas"]["RaceReportOut"];
 export type HealthResponse = components["schemas"]["HealthResponse"];
 
 export interface ApiEventMessage {
@@ -100,6 +106,16 @@ export const api = {
       `/api/incidents/${encodeURIComponent(incidentId)}/discharge`,
       { method: "POST" },
     ),
+  validateRules: (body: RuleValidateRequest) =>
+    request<RuleValidateResponse>("/api/rules/validate", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  runRace: (body: RaceRunRequest) =>
+    request<RaceReport>("/api/race/run", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
 };
 
 export function eventsWebSocketUrl(): string {

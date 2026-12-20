@@ -12,11 +12,11 @@ const NAV_ITEMS = [
   { to: "/", label: "Dispatch console", section: "Operations", end: true },
   { to: "/map", label: "Live map", section: "Operations", end: false },
   { to: "/fleet", label: "Fleet & queue", section: "Operations", end: false },
-  { to: "/rules", label: "Rules lab", section: "Analysis (M9)", end: false },
+  { to: "/rules", label: "Rules lab", section: "Labs", end: false },
   {
     to: "/concurrency",
     label: "Concurrency lab",
-    section: "Analysis (M9)",
+    section: "Labs",
     end: false,
   },
 ];
@@ -92,7 +92,7 @@ export function Layout({ wsStatus, children }: LayoutProps) {
           </ul>
 
           <div className="mt-5 px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Labs (M9)
+            Labs
           </div>
           <ul className="space-y-0.5">
             {analysis.map((item) => (
@@ -100,17 +100,14 @@ export function Layout({ wsStatus, children }: LayoutProps) {
                 <NavLink
                   to={item.to}
                   className={({ isActive }) =>
-                    `flex items-center justify-between rounded border-l-2 px-3 py-2 text-sm transition-colors ${
+                    `block rounded border-l-2 px-3 py-2 text-sm transition-colors ${
                       isActive
                         ? "border-brand-600 bg-brand-50 font-medium text-brand-700"
-                        : "border-transparent text-slate-400 hover:bg-slate-50 hover:text-slate-600"
+                        : "border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                     }`
                   }
                 >
-                  <span>{item.label}</span>
-                  <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">
-                    M9
-                  </span>
+                  {item.label}
                 </NavLink>
               </li>
             ))}
