@@ -17,7 +17,8 @@ discharge     : returns reserved bed · repeat discharge (discharged=False) ·
 read views    : GET /api/fleet (seed order, coords, assigned status) ·
                 GET /api/hospitals (beds decrease on dispatch, increase on
                 discharge) · GET /api/incidents (payload, assigned units,
-                hospital record) · GET /api/pending (empty, FCFS order)
+                hospital record) · GET /api/pending (empty, FCFS order) ·
+                GET /api/places (gazetteer entries incl. Blue Area & G-9)
 rules         : GET /api/rules (source + rule summaries) · POST /api/rules/validate
                 valid with handwritten & antlr (identical ASTs) · syntax error
                 (exact line & col, both parsers) · validator error (col=None,
@@ -122,6 +123,7 @@ def test_openapi_docs_and_cors(client: TestClient) -> None:
         "/api/hospitals",
         "/api/incidents",
         "/api/pending",
+        "/api/places",
         "/api/rules",
         "/api/rules/validate",
         "/api/rules/generate",
@@ -367,6 +369,16 @@ def test_read_views_fleet_hospitals_incidents_pending(client: TestClient) -> Non
     assert "AMB-03" in incidents[0]["assigned_units"]
     assert incidents[0]["hospital"]["hospital_id"] == "H-PIMS"
     assert incidents[0]["hospital"]["discharged"] is False
+
+
+def test_get_places_returns_gazetteer_entries(client: TestClient) -> None:
+    resp = client.get("/api/places")
+    assert resp.status_code == 200
+    places = {p["name"]: p for p in resp.json()}
+    assert "Blue Area" in places
+    assert "G-9" in places
+    assert places["Blue Area"]["lat"] == pytest.approx(33.7100)
+    assert places["Blue Area"]["lon"] == pytest.approx(73.0550)
 
 
 # ---------------------------------------------------------------- /api/rules
