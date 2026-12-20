@@ -101,8 +101,16 @@ uvicorn api.main:app --reload
 - Default rule file: `$EDL_RULES` if set, otherwise `rules/dispatch_rules.edl`.
 - Dev reset endpoint: set `EDL_DEV=1` to enable `POST /api/dev/reset` (disabled with HTTP 404 otherwise).
 - CORS allows the Vite dev server (`http://localhost:5173`).
-- LLM-backed features arrive in M10/M11: `GET /api/health` reports `llm_enabled: false`, `POST /api/extract` with `extractor="llm"` returns HTTP 503, and the M11 rule-generation endpoints return HTTP 501.
+- LLM-backed extraction (optional): set `EDL_LLM_PROVIDER` (`anthropic` or `openai_compatible`), `EDL_LLM_MODEL`, optional `EDL_LLM_BASE_URL`, and the matching API key (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`) in `.env` / your shell. When configured, `GET /api/health` reports `llm_enabled: true` and `POST /api/extract` accepts `extractor="llm"`. Otherwise it returns HTTP 503. Rule generation (M11) still returns HTTP 501.
 - Location lookup: `GET /api/places` returns the gazetteer places (sectors and named landmarks) used by the frontend location picker.
+
+## Evaluating extractors
+
+```bash
+python scripts/eval_extractors.py
+```
+
+Runs `RuleBasedExtractor` (and `LLMExtractor` if an LLM provider is configured via env vars) against the 40-sentence dataset in `tests/data/extraction_eval.jsonl` (including 5 mixed English/Roman Urdu sentences), prints per-field accuracy, exact-match rate, retry/fallback counts, and writes `docs/eval_results.md`.
 
 ## Running the frontend (React + TypeScript)
 
@@ -210,6 +218,9 @@ From then on `git push` runs `scripts/check.sh` first and is blocked if it fails
 - `agent/gazetteer.py` — place names and sectors → coordinates
 - `agent/extractor.py` — `RuleBasedExtractor`: plain English → incident fields + evidence spans
 - `agent/agent.py` — the agent loop and the dispatch report
+- `agent/llm/client.py` — `LLMClient` protocol, `AnthropicClient`, `OpenAICompatibleClient` (via `httpx`), `FakeLLMClient`
+- `agent/llm_extractor.py` — `LLMExtractor` with schema validation, evidence-span checks, max 3 retries, and fallback to `RuleBasedExtractor`
+- `scripts/eval_extractors.py` — 40-sentence extractor evaluation script (`tests/data/extraction_eval.jsonl` → `docs/eval_results.md`)
 - `docs/` — `BUGS.md` (bug log), `CONCEPT_MAP.md` (course concepts → code)
 - `tests/` — pytest suite (each file starts with its partition table)
 - `scripts/check.sh`, `scripts/install-hooks.sh`, `.githooks/pre-push`, `.github/workflows/ci.yml` — checks and merge workflow

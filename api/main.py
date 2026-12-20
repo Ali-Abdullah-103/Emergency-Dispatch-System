@@ -12,7 +12,9 @@ from pathlib import Path
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from agent.extractor import RuleBasedExtractor
+from agent.extractor import Extractor, RuleBasedExtractor
+from agent.llm.client import client_from_env
+from agent.llm_extractor import LLMExtractor
 from api.deps import AppState, get_state
 from api.routers import dispatch, events, race, rules, state as state_router
 from api.schemas import DevResetResponse, HealthResponse
@@ -37,6 +39,7 @@ def create_app(
     parser: str = "handwritten",
     bus: EventBus | None = None,
     dev: bool | None = None,
+    llm_extractor: Extractor | None = None,
 ) -> FastAPI:
     """Create and configure the EDL FastAPI application.
 
@@ -72,6 +75,12 @@ def create_app(
     resolved_bus = bus if bus is not None else default_bus()
     dev_enabled = dev if dev is not None else os.environ.get("EDL_DEV") == "1"
 
+    resolved_llm = llm_extractor
+    if resolved_llm is None:
+        llm_client = client_from_env()
+        if llm_client is not None:
+            resolved_llm = LLMExtractor(llm_client)
+
     init_db(resolved_db)
     engine = DispatchEngine.from_file(
         resolved_rules, resolved_db, bus=resolved_bus, parser=parser
@@ -83,6 +92,7 @@ def create_app(
         engine=engine,
         extractor=RuleBasedExtractor(),
         bus=resolved_bus,
+        llm_extractor=resolved_llm,
     )
 
     application = FastAPI(
@@ -115,7 +125,7 @@ def create_app(
         Pre: none. Post: database and engine state are unchanged.
         """
         return HealthResponse(
-            llm_enabled=False,
+            llm_enabled=state.llm_extractor is not None,
             parser_default=state.parser_default,
             rules_loaded=len(state.engine.program.rules),
         )

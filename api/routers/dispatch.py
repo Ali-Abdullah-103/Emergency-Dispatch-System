@@ -47,12 +47,16 @@ def extract_incident(
     field is missing and the merged facts satisfy `Incident`'s rep invariant.
     """
     if body.extractor == "llm":
-        raise HTTPException(
-            status_code=503,
-            detail="LLM features not configured",
-        )
+        if state.llm_extractor is None:
+            raise HTTPException(
+                status_code=503,
+                detail="LLM features not configured",
+            )
+        active_extractor = state.llm_extractor
+    else:
+        active_extractor = state.extractor
     try:
-        extraction = state.extractor.extract(body.text)
+        extraction = active_extractor.extract(body.text)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

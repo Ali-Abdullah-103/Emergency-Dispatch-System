@@ -31,7 +31,7 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = ["dsl", "dsl.antlr", "agent", "runtime", "api", "api.routers"]
+packages = ["dsl", "dsl.antlr", "agent", "agent.llm", "runtime", "api", "api.routers"]
 
 [tool.black]
 line-length = 88

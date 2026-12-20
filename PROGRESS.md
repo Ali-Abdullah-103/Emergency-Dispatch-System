@@ -13,10 +13,37 @@ Milestones from PROJECT_SPEC.md §14. One milestone at a time; stop and report a
 | M7 | FastAPI backend + WebSocket | ✅ done (2026-12-20) |
 | M8 | Frontend pages 1–3 | ✅ done (2026-12-20) |
 | M9 | Frontend pages 4–5 | ✅ done (2026-12-20) |
-| M10 | LLM client, `LLMExtractor`, evaluation | ⬜ |
+| M10 | LLM client, `LLMExtractor`, evaluation | ✅ done (2026-12-20) |
 | M11 | Rule-authoring assistant | ⬜ |
 | M12 | Docs | ⬜ |
 | M13 | DFA lexer (optional) | ⬜ |
+
+---
+
+## M10 — LLM client, `LLMExtractor`, evaluation
+
+**Done (on `m10-llm-extractor`)**
+- `agent/llm/client.py` (strict mypy, NumPy docstrings, zero new dependencies — uses already-installed `httpx`):
+  - `LLMClient` protocol (`complete_json`), `LLMError`, `FakeLLMClient` (scripted responses/exceptions + call recorder).
+  - `AnthropicClient` and `OpenAICompatibleClient` (temperature `0`, timeout `20 s`, configurable `base_url` for OpenAI, Gemini OpenAI-compatible endpoint, Groq, Ollama).
+  - `client_from_env()` reading `EDL_LLM_PROVIDER`, `EDL_LLM_MODEL`, `EDL_LLM_BASE_URL`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`.
+- `agent/llm_extractor.py`: `LLMExtractor` implementing `Extractor` — validates fields via `field_error()`, resolves `location_name` via `lookup_name()` when coordinates are omitted, checks every evidence span against the input text, feeds errors back to the model (max 3 attempts), and falls back to `RuleBasedExtractor` with `source="llm->rules-fallback"`. Tracks `attempts` and `fallbacks`.
+- FastAPI wiring (`api/deps.py`, `api/main.py`, `api/routers/dispatch.py`): optional `llm_extractor` on `AppState` and `create_app(...)`; `GET /api/health` returns `llm_enabled=true` when configured; `POST /api/extract` runs `llm_extractor` when configured (otherwise HTTP 503).
+- Evaluation (`tests/data/extraction_eval.jsonl` + `scripts/eval_extractors.py` + `docs/eval_results.md`):
+  - 40 labelled sentences covering varied phrasing, number words, sub-sectors, landmarks, missing location/type, multi-type conflicts, typos, and 5 mixed English/Roman Urdu sentences.
+  - Rule-based baseline: **37/40 (92.5%) exact match** (`location_name` 100%, `type` 92.1%, `injured` 92.9%); 3 misses are the 2 typo sentences and 1 "difficulty breathing" sentence without a `type=medical` keyword.
+- Tests first: `tests/test_llm_client.py` (using `httpx.MockTransport` — zero network), `tests/test_llm_extractor.py`, `tests/test_eval_extractors.py`, plus `test_extract_llm_enabled_when_configured` in `tests/test_api.py`.
+- `pyproject.toml`: added `agent.llm` to `[tool.setuptools]`.
+- `README.md`: documented optional LLM configuration and `python scripts/eval_extractors.py`.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `bash scripts/check.sh --python-only` | All checks passed (`black`: 62 unchanged, `mypy`: 65 files clean, `pytest -m "not slow"`: 569 passed, 1 skipped, coverage 94 %) |
+| `python scripts/eval_extractors.py` | Rule-based: 37/40 (92.5%) exact match; wrote `docs/eval_results.md` |
+
+No new bugs were found in M10.
 
 ---
 
@@ -363,6 +390,8 @@ No new bugs were found in M5.
 - **D45 (M8) — Rule priorities and stations derived from existing APIs.** Rule priorities in the Dispatch console result panel are looked up from `GET /api/rules`; map station markers are grouped from `GET /api/fleet`.
 - **D46 (M8) — Vite proxy and E2E script split.** Vite proxies `/api` and `/ws` to `localhost:8000` in dev; Playwright runs via `npm run test:e2e` rather than `npm test` so `scripts/check.sh` stays fast and self-contained with Vitest.
 - **D47 (M9) — Zero-dependency Rules lab editor and Race chart.** Rather than installing `@monaco-editor/react` and `recharts`, M9 uses a custom regex-based EDL syntax-highlighting editor overlay (`src/edl/tokenizer.ts` + `EdlEditor.tsx`) with line/column error markers and a responsive SVG bar chart (`RaceChart.tsx`). Keeps `package.json` and `package-lock.json` unchanged, works offline, and keeps builds/tests fast.
+- **D48 (M10) — LLM adapters use `httpx` directly.** `AnthropicClient` and `OpenAICompatibleClient` use the already-installed `httpx==0.29.0` instead of adding separate provider SDKs. Keeps dependencies minimal and makes offline transport testing straightforward with `httpx.MockTransport`.
+- **D49 (M10) — `LLMExtractor` gazetteer resolution.** When the LLM returns `location_name` without `lat`/`lon`, `LLMExtractor` resolves coordinates via `agent.gazetteer.lookup_name()`, keeping the LLM out of coordinate guessing while still rejecting unknown places on retry.
 
 ## Open questions (to settle before the milestone named)
 

@@ -28,6 +28,7 @@ class AppState:
     engine: DispatchEngine
     extractor: Extractor
     bus: EventBus
+    llm_extractor: Extractor | None = None
 
 
 def get_state(request: Request) -> AppState:
