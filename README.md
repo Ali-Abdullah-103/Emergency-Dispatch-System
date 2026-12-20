@@ -6,7 +6,7 @@ SE314 Software Construction (SE-15-B) course project. An operator types an emerg
 - Progress, decisions and open questions: [`PROGRESS.md`](PROGRESS.md)
 - Bug log: [`docs/BUGS.md`](docs/BUGS.md)
 - Course concepts → code (every week of the course outline): [`docs/CONCEPT_MAP.md`](docs/CONCEPT_MAP.md)
-- UML diagrams (Mermaid; they render on GitHub): [class](docs/uml/class.md), [sequence](docs/uml/sequence.md), [component](docs/uml/component.md), [concurrency](docs/uml/concurrency.md) in [`docs/uml/`](docs/uml/)
+- UML diagrams (Mermaid; they render on GitHub): [class](docs/uml/class.md), [sequence](docs/uml/sequence.md), [component](docs/uml/component.md), [concurrency](docs/uml/concurrency.md), [DFA lexer states](docs/uml/dfa.md) in [`docs/uml/`](docs/uml/)
 - Extractor evaluation: [`docs/eval_results.md`](docs/eval_results.md)
 
 ## Requirements
@@ -234,6 +234,7 @@ From then on `git push` runs `scripts/check.sh` first and is blocked if it fails
 
 - `rules/dispatch_rules.edl` — the 12 dispatch rules
 - `dsl/lexer.py`, `dsl/parser.py` — syntax and grammar (hand-written recursive descent); `parse(source, parser="handwritten" | "antlr")`
+- `dsl/dfa_lexer.py` — table-driven DFA lexer (maximal munch) that gives exactly the hand-written lexer's tokens; its state diagram is generated from the table (`docs/uml/dfa.md`)
 - `grammar/EDL.g4` — the same grammar for ANTLR 4.13.2; `dsl/antlr/` is generated from it (committed, do not edit)
 - `dsl/antlr_builder.py` — ANTLR parse tree → the same AST, errors as `DSLSyntaxError(line, col)`
 - `dsl/ast_nodes.py` — AST / data model
@@ -261,7 +262,7 @@ From then on `git push` runs `scripts/check.sh` first and is blocked if it fails
 - `runtime/rule_store.py` — `rule_generations` audit trail and human approval (append, reload, `rule_approved` event)
 - `rules/approved_generated.edl` — rules approved through the assistant; `rules/regression_scenarios.json` — gate 4 scenarios
 - `scripts/eval_extractors.py` — 40-sentence extractor evaluation script (`tests/data/extraction_eval.jsonl` → `docs/eval_results.md`)
-- `docs/` — `BUGS.md` (bug log), `CONCEPT_MAP.md` (course concepts → code), `eval_results.md` (extractor evaluation), `uml/` (class, sequence, component and concurrency diagrams)
+- `docs/` — `BUGS.md` (bug log), `CONCEPT_MAP.md` (course concepts → code), `eval_results.md` (extractor evaluation), `uml/` (class, sequence, component, concurrency and DFA state diagrams)
 - `tests/` — pytest suite (each file starts with its partition table); `tests/test_docs.py` keeps the docs true to the code (diagram classes exist, concept-map pointers exist, README links work)
 - `scripts/check.sh`, `scripts/install-hooks.sh`, `.githooks/pre-push`, `.github/workflows/ci.yml` — checks and merge workflow
 

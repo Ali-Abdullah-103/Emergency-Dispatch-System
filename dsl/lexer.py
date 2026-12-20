@@ -122,7 +122,9 @@ def tokenize(source: str) -> list[Token]:
             continue
 
         two = source[i : i + 2]
-        if two in COMPARE_OPS:
+        # len check: at the end of input the slice is one character, and "<" or
+        # ">" alone must not take the two-character branch (BUG-007)
+        if len(two) == 2 and two in COMPARE_OPS:
             tokens.append(Token("OP", two, start_line, start_col))
             advance(2)
             continue

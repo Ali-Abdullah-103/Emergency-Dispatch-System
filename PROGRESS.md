@@ -16,7 +16,32 @@ Milestones from PROJECT_SPEC.md §14. One milestone at a time; stop and report a
 | M10 | LLM client, `LLMExtractor`, evaluation | ✅ done (2026-12-20) |
 | M11 | Rule-authoring assistant | ✅ done (2026-12-20) |
 | M12 | Docs | ✅ done (2026-12-20) |
-| M13 | DFA lexer (optional) | ⬜ |
+| M13 | DFA lexer (optional) | ✅ done (2026-12-20) |
+
+---
+
+## M13 — DFA lexer
+
+**Done (on `m13-dfa-lexer`)**
+- `dsl/dfa_lexer.py`, a table-driven DFA lexer:
+  - The automaton is data: 14 character classes (`char_class`), 18 states, a read-only `TRANSITIONS` table, `ACCEPTING` mapping states to token kinds, and `STUCK_ERRORS`.
+  - `tokenize` uses maximal munch: it backs up to the last accepting state, so `12.x` gives NUMBER, PUNCT, IDENT.
+  - Keywords are looked up after the `IDENT` state accepts a word.
+  - It returns the same `Token` objects and raises the same `DSLSyntaxError` as `dsl/lexer.py`.
+- `to_mermaid()` generates the state diagram from the table. `docs/uml/dfa.md` holds the generated diagram, a character-class table and maximal-munch examples. A test fails if the diagram and the table differ.
+- Tests first, in `tests/test_dfa_lexer.py`:
+  - partitions for each token kind and each error;
+  - identical results (tokens, value types, positions, or the same error) to the hand-written lexer on both rule files, every valid and invalid parser snippet, and 2000 seeded random strings;
+  - the table is well-formed: targets declared, every state reachable and able to reach an accepting state, every character in exactly one class;
+  - the parser builds the same AST from DFA tokens.
+- **BUG-007 found and fixed.** The hand-written lexer crashed with `IndexError` on `<` or `>` at the end of the input, and `POST /api/rules/validate` (handwritten) returned 500. It now gives the same syntax error as ANTLR. New corpus entries and an API test were added (`docs/BUGS.md`).
+- Docs: concept map weeks 1, 8 and 12, the README layout and links, and the `dfa.md` entry in `tests/test_docs.py`. The diagram was rendered with Mermaid 11 in a browser.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `bash scripts/check.sh --slow` | All checks passed (`black` clean, `mypy`: 75 files clean, `pytest -m "not slow"`: 758 passed, coverage 94 %, `dsl/dfa_lexer.py` 100 %; `pytest -m slow`: 1 passed; frontend `npm ci`, lint, typecheck, Vitest: 25 passed) |
 
 ---
 
@@ -457,6 +482,7 @@ No new bugs were found in M5.
 - **D55 (M11) — Generated test incidents.** The model gives Incident fields only. A missing description becomes "Generated test incident", and a missing location becomes Blue Area. Policies are limited to 1000 characters. `POST /api/dev/reset` also clears the `rule_generations` audit trail, because it recreates the database.
 - **D56 (M11) — `llm_enabled` covers both LLM features.** `GET /api/health` reports `llm_enabled=true` when either the LLM extractor or the rule generator is configured. Both are built from the same client (`create_app(llm_client=...)`, else `client_from_env()`).
 - **D57 — `.env.example` removed** (team decision, 2026-12-20). The application never reads it, and `.env` is now loaded automatically. Spec §0.5 and M1 asked for the template, so the README's settings table replaces it as the documentation of every variable. `.env` stays git-ignored, and no keys are in the repository.
+- **D58 (M13) — The parser keeps the hand-written lexer.** The DFA lexer is a second, independent implementation of the same token specification, used to show finite automata and as a differential test oracle. Switching the parser to it would change nothing, because the tokens are identical. Keeping one production lexer avoids two code paths in `parse()`. The DFA's diagram is generated from its table, so the documentation cannot go stale.
 
 ## Open questions (to settle before the milestone named)
 

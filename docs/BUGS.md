@@ -56,3 +56,12 @@ Every real bug found: reproduce → locate → cause → fix → regression test
 - **Cause:** a test isolation defect. The tests read a file the running application writes, so results depended on what had been approved locally. The M11 rule-assistant tests already used a temporary file; these older tests did not.
 - **Fix:** every `create_app` call in `tests/test_api.py` passes `approved_rules_path` inside the test's `tmp_path`. The application code is unchanged.
 - **Regression test:** `tests/test_api.py` passes whatever `rules/approved_generated.edl` contains. Checked by approving a rule locally and running `bash scripts/check.sh`.
+
+## BUG-007 — Hand-written lexer crashed on `<` or `>` at the end of the input
+
+- **Found:** M13, by the differential test between the new DFA lexer and the hand-written lexer, on the inputs `<<`, `a <` and random strings.
+- **Reproduce:** `tokenize("RULE r: WHEN incident.injured >")` raised `IndexError: string index out of range` instead of `DSLSyntaxError`. Through the API, `POST /api/rules/validate` with `parser="handwritten"` returned **HTTP 500**, so typing a condition in the Rules lab could hit it. The ANTLR parser reported the error correctly at line 1, col 32.
+- **Locate:** `dsl/lexer.py`, the operator branch: `two = source[i : i + 2]`, then `if two in COMPARE_OPS: ... advance(2)`.
+- **Cause:** `COMPARE_OPS` holds the one-character operators `<` and `>` as well as the two-character ones. At the end of the input the slice `source[i : i + 2]` is a single character, so `"<"` matched the two-character branch, and `advance(2)` read past the end of the string. In the middle of the input the slice always has two characters, which hid the bug.
+- **Fix:** the two-character branch also requires `len(two) == 2`. The DFA lexer cannot have this bug: `LT` is an accepting state, and the automaton only moves to `LE` on a following `=`.
+- **Regression tests:** the invalid-snippet corpus entries `trailing_greater_than`, `trailing_less_than` and `lone_less_than` (`tests/data/invalid_edl.py`, run by `tests/test_parsers.py` on both parsers), `tests/test_api.py::test_validate_operator_at_end_of_input_is_an_error_not_a_500`, and the `<<` and random-string cases in `tests/test_dfa_lexer.py`.
