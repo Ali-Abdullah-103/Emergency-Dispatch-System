@@ -1,4 +1,4 @@
-"""Rule inspection, validation, and M11 generator stub endpoints (spec §10)."""
+"""Rule inspection, validation, and the AI rule assistant endpoints (spec §10, §7.3)."""
 
 from __future__ import annotations
 
@@ -6,6 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from api.deps import AppState, get_state
 from api.schemas import (
+    ApproveRuleResponse,
+    GateResultOut,
+    GenerationReportOut,
     RuleErrorOut,
     RuleFileOut,
     RuleGenerateRequest,
@@ -14,9 +17,16 @@ from api.schemas import (
     RuleValidateResponse,
 )
 from api.serialize import ast_to_dict, rule_summary
+from dsl.engine import load_rule_program
 from dsl.lexer import DSLSyntaxError
 from dsl.parser import parse
 from dsl.validator import validate
+from runtime.rule_store import (
+    ApprovalConflict,
+    GenerationNotFound,
+    approve_generation,
+    save_generation,
+)
 
 router = APIRouter(prefix="/api/rules", tags=["rules"])
 
@@ -48,17 +58,15 @@ def get_rules(state: AppState = Depends(get_state)) -> RulesListResponse:
             rules=[rule_summary(r) for r in program.rules],
         )
     )
-    approved_path = state.rules_path.parent / "approved_generated.edl"
+    approved_path = state.approved_rules_path
     if approved_path.exists() and approved_path != state.rules_path:
         approved_src = approved_path.read_text(encoding="utf-8")
-        approved_rules = (
-            [
-                rule_summary(r)
-                for r in parse(approved_src, parser=state.parser_default).rules
-            ]
-            if approved_src.strip()
-            else []
-        )
+        approved_rules = [
+            rule_summary(r)
+            for r in load_rule_program(
+                [approved_path], parser=state.parser_default
+            ).rules
+        ]
         files.append(
             RuleFileOut(
                 name=approved_path.name,
@@ -116,27 +124,85 @@ def validate_rules(body: RuleValidateRequest) -> RuleValidateResponse:
     )
 
 
-@router.post("/generate")
-def generate_rule(body: RuleGenerateRequest) -> None:
-    """Stub for AI rule generation (implemented in M11).
+@router.post("/generate", response_model=GenerationReportOut)
+def generate_rule(
+    body: RuleGenerateRequest, state: AppState = Depends(get_state)
+) -> GenerationReportOut:
+    """Generate a candidate rule from a plain-English policy and verify it.
 
     Raises
     ------
     HTTPException
-        Always raises 501.
+        503 if no LLM provider is configured.
+
+    Notes
+    -----
+    Pre: `body.policy` is non-blank (else 422).
+    Post: the report, passing or not, is stored in the `rule_generations`
+    audit trail (status ``ready`` iff all four gates passed); rules, files
+    and engine are unchanged. Nothing is approved automatically.
     """
-    del body
-    raise HTTPException(status_code=501, detail="Not implemented until M11")
+    generator = state.rule_generator
+    if generator is None:
+        raise HTTPException(
+            status_code=503,
+            detail="LLM features are disabled: no LLM provider is configured",
+        )
+    report = generator.generate(body.policy, state.engine.program)
+    saved = save_generation(state.db_path, report)
+    data = saved.to_dict()
+    return GenerationReportOut(
+        generation_id=int(data["generation_id"]),
+        policy=saved.policy,
+        candidate=saved.candidate,
+        rule_name=saved.rule_name,
+        trigger_incident=data["trigger_incident"],
+        non_trigger_incident=data["non_trigger_incident"],
+        gates=[GateResultOut(**g) for g in data["gates"]],
+        attempts=saved.attempts,
+        all_passed=saved.all_passed,
+        approved=saved.approved,
+        status=data["status"],
+    )
 
 
-@router.post("/generations/{gen_id}/approve")
-def approve_generation(gen_id: str) -> None:
-    """Stub for approving a generated rule (implemented in M11).
+@router.post("/generations/{gen_id}/approve", response_model=ApproveRuleResponse)
+def approve_rule(
+    gen_id: int, state: AppState = Depends(get_state)
+) -> ApproveRuleResponse:
+    """Approve a generated rule: append it to the approved file and reload.
 
     Raises
     ------
     HTTPException
-        Always raises 501.
+        404 for an unknown generation; 409 if it is already approved, did not
+        pass all four gates, or no longer passes them against the rules in
+        force.
+
+    Notes
+    -----
+    Pre: none.
+    Post (200): the rule is appended to the approved rules file (the
+    hand-written rule file is never written), the engine dispatches with it,
+    the generation is ``approved`` and ``rule_approved`` was published.
+    Post (error): nothing changed.
     """
-    del gen_id
-    raise HTTPException(status_code=501, detail="Not implemented until M11")
+    try:
+        result = approve_generation(
+            state.db_path,
+            gen_id,
+            engine=state.engine,
+            base_rules_path=state.rules_path,
+            approved_path=state.approved_rules_path,
+            parser=state.parser_default,
+        )
+    except GenerationNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ApprovalConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return ApproveRuleResponse(
+        generation_id=result.generation_id,
+        rule_name=result.rule_name,
+        file=result.path.name,
+        rules_loaded=result.rules_loaded,
+    )

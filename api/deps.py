@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi import Request
 
 from agent.extractor import Extractor
+from agent.rule_generator import RuleGenerator
 from dsl.engine import DispatchEngine
 from runtime.events import EventBus
 
@@ -16,19 +17,24 @@ from runtime.events import EventBus
 class AppState:
     """Immutable references shared by request handlers.
 
-    AF: the API operates against database `db_path`, rule file `rules_path`,
-        validated `engine`, default parser `parser_default`, `extractor`, and
-        thread-safe event `bus`.
-    RI: `engine.db_path == db_path` and `engine.bus is bus`.
+    AF: the API operates against database `db_path`, the hand-written rule
+        file `rules_path` plus the approved generated rules in
+        `approved_rules_path`, validated `engine`, default parser
+        `parser_default`, `extractor`, and thread-safe event `bus`. The LLM
+        features are on iff `llm_extractor` / `rule_generator` are set.
+    RI: `engine.db_path == db_path`, `engine.bus is bus`, and
+        `approved_rules_path != rules_path`.
     """
 
     db_path: str
     rules_path: Path
+    approved_rules_path: Path
     parser_default: str
     engine: DispatchEngine
     extractor: Extractor
     bus: EventBus
     llm_extractor: Extractor | None = None
+    rule_generator: RuleGenerator | None = None
 
 
 def get_state(request: Request) -> AppState:

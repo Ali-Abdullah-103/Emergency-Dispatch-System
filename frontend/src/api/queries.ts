@@ -4,6 +4,7 @@ import {
   type ExtractRequest,
   type IncidentIn,
   type RaceRunRequest,
+  type RuleGenerateRequest,
   type RuleValidateRequest,
 } from "./client";
 
@@ -98,6 +99,24 @@ export function useDischargeMutation() {
 export function useValidateRulesMutation() {
   return useMutation({
     mutationFn: (body: RuleValidateRequest) => api.validateRules(body),
+  });
+}
+
+export function useGenerateRuleMutation() {
+  return useMutation({
+    mutationFn: (body: RuleGenerateRequest) => api.generateRule(body),
+  });
+}
+
+export function useApproveRuleMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (generationId: number) =>
+      api.approveRuleGeneration(generationId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.rules });
+      void qc.invalidateQueries({ queryKey: queryKeys.health });
+    },
   });
 }
 

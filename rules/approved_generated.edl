@@ -1,0 +1,4 @@
+# Approved generated rules (spec §7.3).
+# Rules are appended here only when a person approves a generation that
+# passed all four gates in the Rules lab's AI rule assistant. Loaded together
+# with dispatch_rules.edl, which is never edited by the assistant.

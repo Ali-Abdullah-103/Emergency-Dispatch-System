@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from agent.incident import MAX_DESCRIPTION, Incident
+from agent.rule_generator import MAX_POLICY
 from runtime.race_lab import DEFAULTS, MAX_FLEET, MAX_INCIDENTS, MAX_THREADS
 
 
@@ -313,9 +314,50 @@ class RuleValidateResponse(BaseModel):
 
 
 class RuleGenerateRequest(BaseModel):
-    """Request body for POST /api/rules/generate (implemented in M11)."""
+    """Request body for POST /api/rules/generate."""
 
+    policy: str = Field(min_length=1, max_length=MAX_POLICY)
+
+    @field_validator("policy")
+    @classmethod
+    def _non_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("policy must be non-blank")
+        return value
+
+
+class GateResultOut(BaseModel):
+    """One verification gate of a rule generation."""
+
+    gate: int
+    name: Literal["parse", "validate", "trigger", "suite"]
+    status: Literal["passed", "failed", "skipped"]
+    detail: str
+
+
+class GenerationReportOut(BaseModel):
+    """Serialized GenerationReport ADT (spec §9) with its audit-trail id."""
+
+    generation_id: int
     policy: str
+    candidate: str
+    rule_name: str | None = None
+    trigger_incident: dict[str, object] | None = None
+    non_trigger_incident: dict[str, object] | None = None
+    gates: list[GateResultOut]
+    attempts: int
+    all_passed: bool
+    approved: bool
+    status: Literal["failed", "ready", "approved"]
+
+
+class ApproveRuleResponse(BaseModel):
+    """Response body for POST /api/rules/generations/{id}/approve."""
+
+    generation_id: int
+    rule_name: str
+    file: str
+    rules_loaded: int
 
 
 class RaceRunRequest(BaseModel):

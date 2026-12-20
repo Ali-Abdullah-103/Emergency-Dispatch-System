@@ -217,6 +217,34 @@ export interface components {
       errors: components["schemas"]["RuleErrorOut"][];
       ast: AstNode | null;
     };
+    RuleGenerateRequest: {
+      policy: string;
+    };
+    GateResultOut: {
+      gate: number;
+      name: "parse" | "validate" | "trigger" | "suite";
+      status: "passed" | "failed" | "skipped";
+      detail: string;
+    };
+    GenerationReportOut: {
+      generation_id: number;
+      policy: string;
+      candidate: string;
+      rule_name: string | null;
+      trigger_incident: Record<string, unknown> | null;
+      non_trigger_incident: Record<string, unknown> | null;
+      gates: components["schemas"]["GateResultOut"][];
+      attempts: number;
+      all_passed: boolean;
+      approved: boolean;
+      status: "failed" | "ready" | "approved";
+    };
+    ApproveRuleResponse: {
+      generation_id: number;
+      rule_name: string;
+      file: string;
+      rules_loaded: number;
+    };
     RaceRunRequest: {
       threads?: number;
       incidents?: number;

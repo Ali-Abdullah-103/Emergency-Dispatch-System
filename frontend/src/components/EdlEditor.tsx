@@ -11,6 +11,8 @@ interface EdlEditorProps {
   onChange: (next: string) => void;
   readOnly: boolean;
   errors: RuleError[];
+  /** Accessible name of the text area (default "EDL source editor"). */
+  label?: string;
 }
 
 const TOKEN_CLASS: Record<EdlTokenKind, string> = {
@@ -43,7 +45,10 @@ function offsetForLineCol(
 }
 
 export const EdlEditor = forwardRef<EdlEditorHandle, EdlEditorProps>(
-  function EdlEditor({ value, onChange, readOnly, errors }, ref) {
+  function EdlEditor(
+    { value, onChange, readOnly, errors, label = "EDL source editor" },
+    ref,
+  ) {
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
     const overlayRef = useRef<HTMLPreElement | null>(null);
     const gutterRef = useRef<HTMLDivElement | null>(null);
@@ -148,7 +153,7 @@ export const EdlEditor = forwardRef<EdlEditorHandle, EdlEditorProps>(
 
             <textarea
               ref={textareaRef}
-              aria-label="EDL source editor"
+              aria-label={label}
               value={value}
               readOnly={readOnly}
               spellCheck={false}

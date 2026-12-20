@@ -98,11 +98,24 @@ uvicorn api.main:app --reload
 - Interactive OpenAPI documentation: http://localhost:8000/docs (schema at `/openapi.json`).
 - WebSocket event stream: `ws://localhost:8000/ws/events` (forwards committed events from `runtime/events.py`).
 - Default database: `$EDL_DB` if set, otherwise `edl.db` in the project root (created and seeded on startup, same default as the CLI).
-- Default rule file: `$EDL_RULES` if set, otherwise `rules/dispatch_rules.edl`.
+- Default rule file: `$EDL_RULES` if set, otherwise `rules/dispatch_rules.edl`. Approved generated rules are loaded from `$EDL_APPROVED_RULES`, otherwise `approved_generated.edl` next to the rule file.
 - Dev reset endpoint: set `EDL_DEV=1` to enable `POST /api/dev/reset` (disabled with HTTP 404 otherwise).
 - CORS allows the Vite dev server (`http://localhost:5173`).
-- LLM-backed extraction (optional): set `EDL_LLM_PROVIDER` (`anthropic` or `openai_compatible`), `EDL_LLM_MODEL`, optional `EDL_LLM_BASE_URL`, and the matching API key (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`) in `.env` / your shell. When configured, `GET /api/health` reports `llm_enabled: true` and `POST /api/extract` accepts `extractor="llm"`. Otherwise it returns HTTP 503. Rule generation (M11) still returns HTTP 501.
+- LLM-backed extraction (optional): set `EDL_LLM_PROVIDER` (`anthropic` or `openai_compatible`), `EDL_LLM_MODEL`, optional `EDL_LLM_BASE_URL`, and the matching API key (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`) in `.env` / your shell. When configured, `GET /api/health` reports `llm_enabled: true` and `POST /api/extract` accepts `extractor="llm"`. Otherwise it returns HTTP 503. The same provider powers the AI rule assistant (below).
 - Location lookup: `GET /api/places` returns the gazetteer places (sectors and named landmarks) used by the frontend location picker.
+
+## AI rule assistant
+
+In the Rules lab, describe a dispatch policy in plain English (for example *"For fires in commercial buildings with 3 or more floors, send a ladder truck and notify the fire chief"*) and click **Generate**. It needs an LLM provider (see above); without one the panel explains why it is disabled and `POST /api/rules/generate` returns HTTP 503.
+
+The model proposes one EDL rule plus a triggering and a non-triggering test incident. The server checks the candidate through four gates and feeds any errors back to the model, at most 3 attempts:
+
+1. **Parse**: both parsers (hand-written and ANTLR) accept it with identical ASTs, and it holds exactly one rule. Syntax errors report line and column.
+2. **Validate**: the whole validator runs on the existing rules plus the candidate (unknown fields or capabilities, wrong types, bad regexes, a rule name already in use, ...).
+3. **Trigger test**: the rule fires on the triggering incident and not on the non-triggering one.
+4. **Regression suite**: every scenario in `rules/regression_scenarios.json` must keep what the existing rules gave it: the same rules still fire, no fewer units are requested, the hospital unit is unchanged, the search radius does not shrink, and where the plan changed, the executor, run on fresh seeded databases, still finds at least as many units.
+
+Every generation, passing or not, is stored in the `rule_generations` table. **Approve** is enabled only when all four gates passed. Approving (`POST /api/rules/generations/{id}/approve`) runs the gates again against the rules in force, appends the rule to `rules/approved_generated.edl`, reloads the engine without a restart, marks the generation approved and publishes a `rule_approved` event. `rules/dispatch_rules.edl` is never edited. To undo an approval, delete the rule from `approved_generated.edl` and restart the backend.
 
 ## Evaluating extractors
 
@@ -220,6 +233,9 @@ From then on `git push` runs `scripts/check.sh` first and is blocked if it fails
 - `agent/agent.py` — the agent loop and the dispatch report
 - `agent/llm/client.py` — `LLMClient` protocol, `AnthropicClient`, `OpenAICompatibleClient` (via `httpx`), `FakeLLMClient`
 - `agent/llm_extractor.py` — `LLMExtractor` with schema validation, evidence-span checks, max 3 retries, and fallback to `RuleBasedExtractor`
+- `agent/rule_generator.py` — AI rule assistant: `GenerationReport`/`GateResult` ADTs, the four gates, regression check, `RuleGenerator` (max 3 attempts)
+- `runtime/rule_store.py` — `rule_generations` audit trail and human approval (append, reload, `rule_approved` event)
+- `rules/approved_generated.edl` — rules approved through the assistant; `rules/regression_scenarios.json` — gate 4 scenarios
 - `scripts/eval_extractors.py` — 40-sentence extractor evaluation script (`tests/data/extraction_eval.jsonl` → `docs/eval_results.md`)
 - `docs/` — `BUGS.md` (bug log), `CONCEPT_MAP.md` (course concepts → code)
 - `tests/` — pytest suite (each file starts with its partition table)

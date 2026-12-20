@@ -14,9 +14,37 @@ Milestones from PROJECT_SPEC.md §14. One milestone at a time; stop and report a
 | M8 | Frontend pages 1–3 | ✅ done (2026-12-20) |
 | M9 | Frontend pages 4–5 | ✅ done (2026-12-20) |
 | M10 | LLM client, `LLMExtractor`, evaluation | ✅ done (2026-12-20) |
-| M11 | Rule-authoring assistant | ⬜ |
+| M11 | Rule-authoring assistant | ✅ done (2026-12-20) |
 | M12 | Docs | ⬜ |
 | M13 | DFA lexer (optional) | ⬜ |
+
+---
+
+## M11 — Rule-authoring assistant (backend + UI panel)
+
+**Done (on `m11-rule-assistant`)**
+- `agent/rule_generator.py` (strict mypy, NumPy docstrings):
+  - Frozen ADTs `GateResult` and `GenerationReport` with AF, RI and `_check_rep()`. RI: the four gates in order, every gate after the first failure skipped, `approved ⇒ all gates passed`.
+  - System prompt with the EDL grammar, the validator's constraints (fields and types, kinds and capabilities, hospital units, limits) and 3 example rules. The user prompt lists the existing rule names.
+  - `verify_candidate()` runs the four gates. Gate 1 parses with both parsers, requires identical ASTs and exactly one rule, and reports `line, col`. Gate 2 runs the whole validator on the existing rules plus the candidate. Gate 3 checks the model's trigger incident (the rule fires) and non-trigger incident (it doesn't), after both pass the `Incident` RI. Gate 4 runs the regression check (D51).
+  - `RuleGenerator.generate()` feeds the exact gate errors back to the model, at most 3 attempts. An `LLMError` counts as a failed attempt. It never approves.
+- `runtime/rule_store.py`: the `rule_generations` audit trail (`save_generation`, `get_generation`) and `approve_generation()`. Under a lock, approval re-runs the gates against the rules in force, appends the rule to `rules/approved_generated.edl`, reloads the engine, marks the row `approved` and publishes `rule_approved`. On any error, files, engine and row stay unchanged.
+- `dsl/db.py`: `rule_generations` table (§8). `dsl/engine.py`: `load_rule_program()`, `DispatchEngine.from_files()` and `reload_program()`. `__init__` and `from_file` are unchanged.
+- API: `POST /api/rules/generate` (503 without an LLM, 422 for a blank policy) and `POST /api/rules/generations/{id}/approve` (404 unknown, 409 failed / already approved / no longer valid). `create_app` loads `dispatch_rules.edl` plus `approved_generated.edl` at startup. New `approved_rules_path` / `$EDL_APPROVED_RULES` and `llm_client` parameters. `GET /api/rules` reads the approved file from `AppState`.
+- Frontend: `RuleAssistantPanel` in the Rules lab, replacing the M11 placeholder. It has a policy box, Generate (disabled with a notice when `llm_enabled=false`), a read-only candidate preview in `EdlEditor`, a four-gate checklist with details, the attempt count, the test incidents, and Approve (enabled only when all gates passed). No new npm packages.
+- New files: `rules/approved_generated.edl` (comments only) and `rules/regression_scenarios.json` (16 scenarios; together they fire all 12 rules).
+- Tests first: `tests/test_rule_generator.py` and `tests/test_rule_approval.py`, the rule-assistant tests in `tests/test_api.py` (replacing the 501 stub test), and `frontend/src/test/RuleAssistantPanel.test.tsx`. All use `FakeLLMClient` or a mocked `fetch`, with no network.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `bash scripts/check.sh --slow` | All checks passed (`black` clean, `mypy`: 69 files clean, `pytest -m "not slow"`: 615 passed, coverage 94 %; `pytest -m slow`: 1 passed; frontend `npm ci`, lint, typecheck, Vitest: 25 passed) |
+| Coverage of new modules | `agent/rule_generator.py` 92 %, `runtime/rule_store.py` 90 %, `dsl/engine.py` 100 %, `api/routers/rules.py` 100 % |
+| Gate run time | 28 generator tests, including the regression replays, in about 2.5 s |
+| `npm run build` | Production build succeeds |
+
+No new bugs were found in M11.
 
 ---
 
@@ -379,7 +407,7 @@ No new bugs were found in M5.
 - **D34 (M6) — Follow-up questions.** The CLI asks only for the facts the agent reports missing (type, location). It checks the answer itself: the type must be one of `TYPES`, and the place must be known to the gazetteer. Otherwise it asks again. A blank answer or end of input cancels the incident, and nothing is written. The CLI dispatches without a confirmation step (§6.10: "type emergency -> extraction -> dispatch").
 - **D35 (M6) — Exit codes and messages.** 0 for success, including "nothing to release" and "no bed held"; 1 for an unknown incident id or rules that do not load; 2 for argparse usage errors. Messages go to stdout so that a scripted session reads in order.
 - **D36 (M6) — Windows consoles.** The CLI's own text is ASCII. On a real console, stdin and stdout are switched to `errors="replace"`, so neither unencodable output nor undecodable input can crash a session (BUG-001).
-- **D37 (M7) — LLM-dependent endpoints deferred to M10/M11.** Until M10/M11 add the LLM client and rule-authoring assistant, `GET /api/health` returns `llm_enabled=false`, `POST /api/extract` with `extractor="llm"` returns HTTP 503 (`"LLM features not configured"`), and `POST /api/rules/generate` and `POST /api/rules/generations/{id}/approve` return HTTP 501 (`"Not implemented until M11"`).
+- **D37 (M7) — LLM-dependent endpoints deferred to M10/M11** (superseded by M10 and D56). Until M10/M11 add the LLM client and rule-authoring assistant, `GET /api/health` returns `llm_enabled=false`, `POST /api/extract` with `extractor="llm"` returns HTTP 503 (`"LLM features not configured"`), and `POST /api/rules/generate` and `POST /api/rules/generations/{id}/approve` return HTTP 501 (`"Not implemented until M11"`).
 - **D38 (M7) — Discharge 404 on unknown incident id.** `dsl.executor.discharge_patient` returns `None` for both unknown ids and incidents without an active bed. Without modifying the executor, `POST /api/incidents/{id}/discharge` checks `runtime.queries.incident_exists` first and returns HTTP 404 for unknown ids and HTTP 200 (`discharged=false`, `bed=null`) when the incident exists but holds no active bed.
 - **D39 (M7) — Validation error shape.** `DSLSyntaxError` carries `line` and `col`, while `dsl.validator.ValidationError` carries `rule` and `line` (no column). `POST /api/rules/validate` returns `{line, col, message, rule}` with `col=null` for static validation errors and `rule=null` for syntax errors. `parser` defaults to `"handwritten"`.
 - **D40 (M7) — Sync endpoints and per-request connections.** All HTTP endpoints use sync (`def`) handlers so they execute concurrently in FastAPI's threadpool. Each request opens and closes its own SQLite connection via `dsl.executor` or `runtime.queries`. Only `WS /ws/events` is `async def`, bridging the thread-safe `EventBus` via `loop.call_soon_threadsafe`.
@@ -392,10 +420,17 @@ No new bugs were found in M5.
 - **D47 (M9) — Zero-dependency Rules lab editor and Race chart.** Rather than installing `@monaco-editor/react` and `recharts`, M9 uses a custom regex-based EDL syntax-highlighting editor overlay (`src/edl/tokenizer.ts` + `EdlEditor.tsx`) with line/column error markers and a responsive SVG bar chart (`RaceChart.tsx`). Keeps `package.json` and `package-lock.json` unchanged, works offline, and keeps builds/tests fast.
 - **D48 (M10) — LLM adapters use `httpx` directly.** `AnthropicClient` and `OpenAICompatibleClient` use the already-installed `httpx==0.29.0` instead of adding separate provider SDKs. Keeps dependencies minimal and makes offline transport testing straightforward with `httpx.MockTransport`.
 - **D49 (M10) — `LLMExtractor` gazetteer resolution.** When the LLM returns `location_name` without `lat`/`lon`, `LLMExtractor` resolves coordinates via `agent.gazetteer.lookup_name()`, keeping the LLM out of coordinate guessing while still rejecting unknown places on retry.
+- **D50 (M11) — Gate 2 runs the whole validator** (open question 1; chosen in M11, the team may revisit). §7.3's "13 static checks" is a stale count. Every error kind `dsl/validator.py` reports (22) applies to generated rules, including duplicate rule names across files.
+- **D51 (M11) — Gate 4 replays regression scenarios instead of running pytest** (team decision). Running the pytest suite would not test the candidate, because the existing tests load `dispatch_rules.edl`. It would also take minutes per attempt inside an HTTP request. Gate 4 therefore replays the 16 incidents in `rules/regression_scenarios.json` with the existing rules and with the rules plus the candidate. The candidate must not remove a fired rule, request fewer units, change a hospital unit or shrink a search radius. Where the plan changed, both plans are carried out on fresh seeded temporary databases, and every earlier request must get at least as many units. The check is injectable (`suite_runner`) and runs in well under a second. The full pytest suite still guards the code through `scripts/check.sh` and CI.
+- **D52 (M11) — Approval re-runs the gates.** Approval checks the candidate again against the rules in force at that moment, because another rule may have been approved since generation. An example is a second generation with the same rule name, which fails gate 2 (409). Approvals are serialised by a lock. The engine swaps its `Program` reference atomically, so a dispatch already running finishes with the rule set it started with.
+- **D53 (M11) — Rule files are parsed one by one.** `load_rule_program` parses each file separately and concatenates the rules, so error and rule line numbers refer to each rule's own file. A file with only comments or blank lines adds no rules.
+- **D54 (M11) — Only the API loads approved rules.** The CLI and `demo.py` keep loading only `--rules` / `dispatch_rules.edl`, as specified in §6.10. Undoing an approval means deleting the rule from `approved_generated.edl` and restarting the backend.
+- **D55 (M11) — Generated test incidents.** The model gives Incident fields only. A missing description becomes "Generated test incident", and a missing location becomes Blue Area. Policies are limited to 1000 characters. `POST /api/dev/reset` also clears the `rule_generations` audit trail, because it recreates the database.
+- **D56 (M11) — `llm_enabled` covers both LLM features.** `GET /api/health` reports `llm_enabled=true` when either the LLM extractor or the rule generator is configured. Both are built from the same client (`create_app(llm_client=...)`, else `client_from_env()`).
 
 ## Open questions (to settle before the milestone named)
 
-1. **(M11)** §7.3 Gate 2 says "all 13 static checks", but `dsl/validator.py` emits 22 distinct error kinds. Is "13" a stale count (we will run the whole validator), or a specific subset?
+1. ~~**(M11)**~~ *Settled, see D50.* §7.3 Gate 2 says "all 13 static checks", but `dsl/validator.py` emits 22 distinct error kinds. Is "13" a stale count (we will run the whole validator), or a specific subset?
 2. ~~**(M4)**~~ *Settled, see D19.* §9 `DispatchResult` RI says "shortfall ⇔ assigned < requested", but the executor also appends hospital-bed shortfalls ("no 'burns' bed free…", "no hospital bed available") to the same list. Proposal: separate unit shortfalls from hospital shortfalls in the frozen result.
 3. ~~**(M4)**~~ *Settled, see D20.* §6.6 post (b) specifies "ties → lowest id" for units; hospital selection (`_reserve_hospital`) orders by distance only. Proposal: add `id` as tie-break for hospitals too.
 4. ~~**(M2)**~~ *Settled, see D7.* `Incident` RI restricts `condition` to cardiac/trauma/breathing/burns/other and requires a non-empty `description`, but the engine accepts free dicts (an existing test uses `condition: "sprain"`; demo incidents have no description). Proposal: the engine keeps accepting dicts (`Incident.as_facts()` feeds it); the RI applies only to agent/API input; `as_facts()` omits `location_name` (not in `INCIDENT_SCHEMA`).

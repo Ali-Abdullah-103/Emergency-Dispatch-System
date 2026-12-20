@@ -4,6 +4,7 @@ import { useRules, useValidateRulesMutation } from "../api/queries";
 import { AstTree } from "../components/AstTree";
 import { astsEqual } from "../edl/ast";
 import { EdlEditor, type EdlEditorHandle } from "../components/EdlEditor";
+import { RuleAssistantPanel } from "../components/RuleAssistantPanel";
 
 const STARTER_RULE = `RULE custom_example PRIORITY 40:
   WHEN incident.type == "fire" AND incident.injured >= 1
@@ -254,15 +255,7 @@ export function RulesLabPage() {
         </section>
       </div>
 
-      <section className="rounded-md border border-dashed border-slate-300 bg-slate-50/80 px-5 py-4">
-        <h2 className="text-sm font-semibold text-slate-700">
-          AI rule assistant
-        </h2>
-        <p className="mt-1 text-xs text-slate-500">
-          Plain-English policy to verified EDL rule generation arrives in
-          Milestone M11 (the backend endpoints currently return HTTP 501).
-        </p>
-      </section>
+      <RuleAssistantPanel />
     </div>
   );
 }

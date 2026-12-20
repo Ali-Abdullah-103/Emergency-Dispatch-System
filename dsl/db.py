@@ -71,6 +71,16 @@ CREATE TABLE IF NOT EXISTS notifications (
     target      TEXT NOT NULL,
     message     TEXT NOT NULL
 );
+-- audit trail of the AI rule assistant (spec §7.3, §8): every generation is
+-- kept, whether or not its gates passed; only 'ready' rows may be approved
+CREATE TABLE IF NOT EXISTS rule_generations (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    policy      TEXT NOT NULL,
+    candidate   TEXT NOT NULL,
+    report_json TEXT NOT NULL,
+    status      TEXT NOT NULL CHECK (status IN ('failed','ready','approved')),
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
 """
 
 # Stations (approximate Islamabad / Rawalpindi locations; illustrative data)

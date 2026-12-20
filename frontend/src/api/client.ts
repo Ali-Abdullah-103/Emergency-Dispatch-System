@@ -18,6 +18,10 @@ export type RulesListResponse = components["schemas"]["RulesListResponse"];
 export type RuleValidateRequest = components["schemas"]["RuleValidateRequest"];
 export type RuleError = components["schemas"]["RuleErrorOut"];
 export type RuleValidateResponse = components["schemas"]["RuleValidateResponse"];
+export type RuleGenerateRequest = components["schemas"]["RuleGenerateRequest"];
+export type GateResult = components["schemas"]["GateResultOut"];
+export type GenerationReport = components["schemas"]["GenerationReportOut"];
+export type ApproveRuleResponse = components["schemas"]["ApproveRuleResponse"];
 export type RaceRunRequest = components["schemas"]["RaceRunRequest"];
 export type RaceConflict = components["schemas"]["RaceConflictOut"];
 export type RaceReport = components["schemas"]["RaceReportOut"];
@@ -111,6 +115,16 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  generateRule: (body: RuleGenerateRequest) =>
+    request<GenerationReport>("/api/rules/generate", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  approveRuleGeneration: (generationId: number) =>
+    request<ApproveRuleResponse>(
+      `/api/rules/generations/${encodeURIComponent(String(generationId))}/approve`,
+      { method: "POST" },
+    ),
   runRace: (body: RaceRunRequest) =>
     request<RaceReport>("/api/race/run", {
       method: "POST",
