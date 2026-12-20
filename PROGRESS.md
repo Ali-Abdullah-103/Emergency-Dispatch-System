@@ -15,8 +15,37 @@ Milestones from PROJECT_SPEC.md §14. One milestone at a time; stop and report a
 | M9 | Frontend pages 4–5 | ✅ done (2026-12-20) |
 | M10 | LLM client, `LLMExtractor`, evaluation | ✅ done (2026-12-20) |
 | M11 | Rule-authoring assistant | ✅ done (2026-12-20) |
-| M12 | Docs | ⬜ |
+| M12 | Docs | ✅ done (2026-12-20) |
 | M13 | DFA lexer (optional) | ⬜ |
+
+---
+
+## M12 — Docs
+
+**Done (on `m12-docs`)**
+- `docs/uml/` with Mermaid diagrams that render on GitHub:
+  - `class.md`: the AST as a recursive data type; agent, engine and result types; runtime, API state and rule assistant. The six §9 ADTs carry their RI.
+  - `sequence.md`: a web dispatch (extract → check → dispatch → transaction → events after commit), the CLI agent loop with a missing-location follow-up, and the rule assistant's generate-and-approve flow.
+  - `component.md`: packages in layers and how they depend on each other, plus a responsibility table.
+  - `concurrency.md`: the message-passing dispatcher (queues and sentinel shutdown), and the unsafe vs safe executor race.
+- `docs/CONCEPT_MAP.md`: a table with one row per week of §13 and file pointers for each row. The M4 and M5 design notes are kept, and a note on the rule assistant as "code as data" is added.
+- `docs/BUGS.md`: BUG-006 added. The API tests had read the developer's own `rules/approved_generated.edl`, fixed in `68a4578`.
+- README: links to the concept map, the UML diagrams and the evaluation. "Layout (so far)" became "Layout", and the `docs/` entry was updated.
+- Tests first: `tests/test_docs.py` checks:
+  - each diagram file has a Mermaid block of the right type;
+  - every class named in the class diagram exists in the code, and the §9 ADTs are all present;
+  - the concept map has exactly the §13 weeks, each with existing file pointers;
+  - every bug entry has reproduce, locate, cause, fix and regression;
+  - every local README link exists.
+- All 9 diagrams were rendered with Mermaid 11 in a browser, with no syntax errors.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `bash scripts/check.sh --slow` | All checks passed (`black` clean, `mypy`: 73 files clean, `pytest -m "not slow"`: 630 passed, coverage 94 %; `pytest -m slow`: 1 passed; frontend `npm ci`, lint, typecheck, Vitest: 25 passed) |
+
+No new code bugs were found in M12. BUG-006 is the test-isolation bug found after M11.
 
 ---
 

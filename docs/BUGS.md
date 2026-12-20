@@ -47,3 +47,12 @@ Every real bug found: reproduce → locate → cause → fix → regression test
 - **Cause:** Starlette's `TestClient.__exit__` sends `websocket.disconnect` and immediately cancels the `anyio.CancelScope` wrapping the WebSocket task. Calling `await asyncio.gather(...)` inside `finally:` yielded to the event loop, so cancellation interrupted `finally:` before `worker.join(timeout=1.0)` ran and propagated `CancelledError` back out of `TestClient.__exit__`.
 - **Fix:** kept the `finally:` block synchronous (stop event, unsubscribe, cancel pending tasks with a done-callback to consume any non-cancellation exception, then `worker.join(timeout=1.0)`).
 - **Regression check:** `tests/test_api.py::test_websocket_receives_unit_assigned_after_dispatch` also asserts `bus.subscriber_count() == 0` after disconnect; `bash scripts/check.sh --slow` passes cleanly.
+
+## BUG-006 — API tests counted rules approved on the developer's machine
+
+- **Found:** after M11, when a `git push` was blocked by the pre-push hook. The rule assistant had been tried with a real LLM, and one generated rule was approved locally.
+- **Reproduce:** approve any generated rule (it is appended to `rules/approved_generated.edl`), then run `python -m pytest tests/test_api.py`. `test_health` failed with `assert 13 == 12`.
+- **Locate:** `tests/test_api.py`, `make_client` and two other `create_app(...)` calls. They passed the repository's `rules/dispatch_rules.edl`, and `create_app` defaults the approved-rules file to `approved_generated.edl` next to it.
+- **Cause:** a test isolation defect. The tests read a file the running application writes, so results depended on what had been approved locally. The M11 rule-assistant tests already used a temporary file; these older tests did not.
+- **Fix:** every `create_app` call in `tests/test_api.py` passes `approved_rules_path` inside the test's `tmp_path`. The application code is unchanged.
+- **Regression test:** `tests/test_api.py` passes whatever `rules/approved_generated.edl` contains. Checked by approving a rule locally and running `bash scripts/check.sh`.

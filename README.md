@@ -5,6 +5,9 @@ SE314 Software Construction (SE-15-B) course project. An operator types an emerg
 - Specification: [`PROJECT_SPEC.md`](PROJECT_SPEC.md) (single source of truth)
 - Progress, decisions and open questions: [`PROGRESS.md`](PROGRESS.md)
 - Bug log: [`docs/BUGS.md`](docs/BUGS.md)
+- Course concepts → code (every week of the course outline): [`docs/CONCEPT_MAP.md`](docs/CONCEPT_MAP.md)
+- UML diagrams (Mermaid; they render on GitHub): [class](docs/uml/class.md), [sequence](docs/uml/sequence.md), [component](docs/uml/component.md), [concurrency](docs/uml/concurrency.md) in [`docs/uml/`](docs/uml/)
+- Extractor evaluation: [`docs/eval_results.md`](docs/eval_results.md)
 
 ## Requirements
 
@@ -227,7 +230,7 @@ From then on `git push` runs `scripts/check.sh` first and is blocked if it fails
 
 **CI (optional).** `.github/workflows/ci.yml` runs the same script on every push to `main`: Python 3.12 with `--slow --python-only`, plus a frontend job that is skipped while there is no `frontend/package.json`.
 
-## Layout (so far)
+## Layout
 
 - `rules/dispatch_rules.edl` — the 12 dispatch rules
 - `dsl/lexer.py`, `dsl/parser.py` — syntax and grammar (hand-written recursive descent); `parse(source, parser="handwritten" | "antlr")`
@@ -258,8 +261,8 @@ From then on `git push` runs `scripts/check.sh` first and is blocked if it fails
 - `runtime/rule_store.py` — `rule_generations` audit trail and human approval (append, reload, `rule_approved` event)
 - `rules/approved_generated.edl` — rules approved through the assistant; `rules/regression_scenarios.json` — gate 4 scenarios
 - `scripts/eval_extractors.py` — 40-sentence extractor evaluation script (`tests/data/extraction_eval.jsonl` → `docs/eval_results.md`)
-- `docs/` — `BUGS.md` (bug log), `CONCEPT_MAP.md` (course concepts → code)
-- `tests/` — pytest suite (each file starts with its partition table)
+- `docs/` — `BUGS.md` (bug log), `CONCEPT_MAP.md` (course concepts → code), `eval_results.md` (extractor evaluation), `uml/` (class, sequence, component and concurrency diagrams)
+- `tests/` — pytest suite (each file starts with its partition table); `tests/test_docs.py` keeps the docs true to the code (diagram classes exist, concept-map pointers exist, README links work)
 - `scripts/check.sh`, `scripts/install-hooks.sh`, `.githooks/pre-push`, `.github/workflows/ci.yml` — checks and merge workflow
 
 Regex in rules: `WHEN incident.description MATCHES "(gas|chemical).{0,15}(leak|spill)"` does a case-insensitive regular-expression search of a text field (rule 11, `hazmat_spill`). The validator rejects `MATCHES` on non-text fields and invalid or over-long (> 200 chars) patterns.
