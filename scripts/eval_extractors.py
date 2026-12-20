@@ -23,6 +23,7 @@ if str(ROOT) not in sys.path:
 from agent.extractor import Extractor, RuleBasedExtractor
 from agent.llm.client import client_from_env
 from agent.llm_extractor import LLMExtractor
+from runtime.env_file import load_env_file
 
 DEFAULT_EVAL_PATH = ROOT / "tests" / "data" / "extraction_eval.jsonl"
 DEFAULT_OUTPUT_PATH = ROOT / "docs" / "eval_results.md"
@@ -220,6 +221,7 @@ def main() -> int:
     cases = load_eval_cases(DEFAULT_EVAL_PATH)
     results = [evaluate_extractor(RuleBasedExtractor(), cases, name="rule-based")]
 
+    load_env_file(ROOT / ".env")
     llm_client = client_from_env()
     if llm_client is not None:
         llm_extractor = LLMExtractor(llm_client)

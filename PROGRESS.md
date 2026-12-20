@@ -427,6 +427,7 @@ No new bugs were found in M5.
 - **D54 (M11) — Only the API loads approved rules.** The CLI and `demo.py` keep loading only `--rules` / `dispatch_rules.edl`, as specified in §6.10. Undoing an approval means deleting the rule from `approved_generated.edl` and restarting the backend.
 - **D55 (M11) — Generated test incidents.** The model gives Incident fields only. A missing description becomes "Generated test incident", and a missing location becomes Blue Area. Policies are limited to 1000 characters. `POST /api/dev/reset` also clears the `rule_generations` audit trail, because it recreates the database.
 - **D56 (M11) — `llm_enabled` covers both LLM features.** `GET /api/health` reports `llm_enabled=true` when either the LLM extractor or the rule generator is configured. Both are built from the same client (`create_app(llm_client=...)`, else `client_from_env()`).
+- **D57 — `.env.example` removed** (team decision, 2026-12-20). The application never reads it, and `.env` is now loaded automatically. Spec §0.5 and M1 asked for the template, so the README's settings table replaces it as the documentation of every variable. `.env` stays git-ignored, and no keys are in the repository.
 
 ## Open questions (to settle before the milestone named)
 
@@ -436,6 +437,16 @@ No new bugs were found in M5.
 4. ~~**(M2)**~~ *Settled, see D7.* `Incident` RI restricts `condition` to cardiac/trauma/breathing/burns/other and requires a non-empty `description`, but the engine accepts free dicts (an existing test uses `condition: "sprain"`; demo incidents have no description). Proposal: the engine keeps accepting dicts (`Incident.as_facts()` feeds it); the RI applies only to agent/API input; `as_facts()` omits `location_name` (not in `INCIDENT_SCHEMA`).
 5. ~~**(M2)**~~ *Settled, see D7.* The §1.1 distances hold only if the gazetteer maps "Blue Area" to the station coordinates `(33.7100, 73.0550)` from `dsl/db.py`. Proposal: gazetteer reuses `dsl.db.STATIONS` for station sectors. (Verified in M1: dispatching the §1.1 facts at those coordinates reproduces the §1.1 rules, units, distances, hospital and notification exactly.)
 6. Spec cross-references are off by one in places (§0.3 "partition table, §11" → §12; §1 "concept map is §12" → §13). Treated as typos.
+
+---
+
+## Infrastructure — automatic `.env` loading (2026-12-20)
+
+Done directly on `main`. This is not a milestone.
+
+- `runtime/env_file.py`: `load_env_file(path)` reads `KEY=value` lines from the git-ignored `.env` without any new dependency. It ignores comments, quotes and a UTF-8 byte-order mark, and never overrides a variable already set in the shell. `api/main.py` calls it before creating `app`, and `scripts/eval_extractors.py` calls it in `main()`. `create_app()` itself does not read files, so tests stay in control.
+- `tests/conftest.py`: tests never see the local `.env`. All project settings are blanked before `api.main` is imported and removed for every test, so no real LLM call or local dev setting can reach the suite (spec §0.5). `tests/test_env_file.py` covers the loader.
+- `.env.example` removed (team decision, D57). The README now lists every setting and gives a Groq free-tier example (`https://api.groq.com/openai/v1`, `openai/gpt-oss-120b`, key in `OPENAI_API_KEY`).
 
 ---
 

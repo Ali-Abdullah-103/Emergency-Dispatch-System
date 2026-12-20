@@ -21,6 +21,7 @@ from api.routers import dispatch, events, race, rules, state as state_router
 from api.schemas import DevResetResponse, HealthResponse
 from dsl.db import init_db, reset_db
 from dsl.engine import DispatchEngine
+from runtime.env_file import load_env_file
 from runtime.events import EventBus, default_bus
 from runtime.queries import fleet, hospitals
 
@@ -179,4 +180,6 @@ def create_app(
     return application
 
 
+# Local settings (API keys etc.) from the git-ignored .env; the shell wins.
+load_env_file(ROOT / ".env")
 app = create_app()

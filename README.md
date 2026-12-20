@@ -29,7 +29,27 @@ source .venv/bin/activate
 python -m pip install -e ".[dev]"
 ```
 
-Optional: `copy .env.example .env` (or `cp`) and fill in an LLM provider. Nothing before milestone M10 needs it.
+Optional: create a file named `.env` in the project folder for local settings. Only the LLM features (the LLM extractor and the AI rule assistant) need one. The backend and `scripts/eval_extractors.py` load `.env` automatically at startup, and variables already set in the shell take priority. `.env` is git-ignored, so keys never get committed. The test suite never reads it (`tests/conftest.py`).
+
+| Variable | Meaning (empty = default / off) |
+|---|---|
+| `EDL_LLM_PROVIDER` | `anthropic` or `openai_compatible`; empty turns the LLM features off |
+| `EDL_LLM_MODEL` | model name for that provider |
+| `EDL_LLM_BASE_URL` | `openai_compatible` only: API root (OpenAI, Groq, Gemini, Ollama, ...) |
+| `OPENAI_API_KEY` | key for any `openai_compatible` provider (also Groq or Gemini) |
+| `ANTHROPIC_API_KEY` | key for `anthropic` |
+| `EDL_DEV` | `1` enables `POST /api/dev/reset`; never in a shared deployment |
+| `EDL_DB`, `EDL_RULES`, `EDL_APPROVED_RULES` | database, rule file, approved-rules file (defaults: `edl.db`, `rules/dispatch_rules.edl`, `rules/approved_generated.edl`) |
+
+Free option, Groq: create a key at https://console.groq.com/keys and put this in `.env`:
+
+```
+EDL_LLM_PROVIDER=openai_compatible
+EDL_LLM_BASE_URL=https://api.groq.com/openai/v1
+EDL_LLM_MODEL=openai/gpt-oss-120b
+OPENAI_API_KEY=<your Groq key>
+EDL_DEV=1
+```
 
 ## Run
 
@@ -101,7 +121,7 @@ uvicorn api.main:app --reload
 - Default rule file: `$EDL_RULES` if set, otherwise `rules/dispatch_rules.edl`. Approved generated rules are loaded from `$EDL_APPROVED_RULES`, otherwise `approved_generated.edl` next to the rule file.
 - Dev reset endpoint: set `EDL_DEV=1` to enable `POST /api/dev/reset` (disabled with HTTP 404 otherwise).
 - CORS allows the Vite dev server (`http://localhost:5173`).
-- LLM-backed extraction (optional): set `EDL_LLM_PROVIDER` (`anthropic` or `openai_compatible`), `EDL_LLM_MODEL`, optional `EDL_LLM_BASE_URL`, and the matching API key (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`) in `.env` / your shell. When configured, `GET /api/health` reports `llm_enabled: true` and `POST /api/extract` accepts `extractor="llm"`. Otherwise it returns HTTP 503. The same provider powers the AI rule assistant (below).
+- LLM-backed extraction (optional): set `EDL_LLM_PROVIDER` (`anthropic` or `openai_compatible`), `EDL_LLM_MODEL`, optional `EDL_LLM_BASE_URL`, and the matching API key (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`) in `.env` (loaded at startup) or your shell. When configured, `GET /api/health` reports `llm_enabled: true` and `POST /api/extract` accepts `extractor="llm"`. Otherwise it returns HTTP 503. The same provider powers the AI rule assistant (below).
 - Location lookup: `GET /api/places` returns the gazetteer places (sectors and named landmarks) used by the frontend location picker.
 
 ## AI rule assistant
@@ -234,6 +254,7 @@ From then on `git push` runs `scripts/check.sh` first and is blocked if it fails
 - `agent/llm/client.py` — `LLMClient` protocol, `AnthropicClient`, `OpenAICompatibleClient` (via `httpx`), `FakeLLMClient`
 - `agent/llm_extractor.py` — `LLMExtractor` with schema validation, evidence-span checks, max 3 retries, and fallback to `RuleBasedExtractor`
 - `agent/rule_generator.py` — AI rule assistant: `GenerationReport`/`GateResult` ADTs, the four gates, regression check, `RuleGenerator` (max 3 attempts)
+- `runtime/env_file.py` — loads the git-ignored `.env` at startup (no extra dependency; the shell wins)
 - `runtime/rule_store.py` — `rule_generations` audit trail and human approval (append, reload, `rule_approved` event)
 - `rules/approved_generated.edl` — rules approved through the assistant; `rules/regression_scenarios.json` — gate 4 scenarios
 - `scripts/eval_extractors.py` — 40-sentence extractor evaluation script (`tests/data/extraction_eval.jsonl` → `docs/eval_results.md`)
