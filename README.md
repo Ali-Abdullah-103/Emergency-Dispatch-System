@@ -89,6 +89,20 @@ Hospital   : PIMS Islamabad (trauma), 2.0 km
 - Type `quit` or `exit`, or press Ctrl+C, to leave.
 - Exit codes: 0 for success, 1 for an error such as an unknown incident id, 2 for a usage error.
 
+## Running the API
+
+```bash
+uvicorn api.main:app --reload
+```
+
+- Interactive OpenAPI documentation: http://localhost:8000/docs (schema at `/openapi.json`).
+- WebSocket event stream: `ws://localhost:8000/ws/events` (forwards committed events from `runtime/events.py`).
+- Default database: `$EDL_DB` if set, otherwise `edl.db` in the project root (created and seeded on startup, same default as the CLI).
+- Default rule file: `$EDL_RULES` if set, otherwise `rules/dispatch_rules.edl`.
+- Dev reset endpoint: set `EDL_DEV=1` to enable `POST /api/dev/reset` (disabled with HTTP 404 otherwise).
+- CORS allows the Vite dev server (`http://localhost:5173`).
+- LLM-backed features arrive in M10/M11: `GET /api/health` reports `llm_enabled: false`, `POST /api/extract` with `extractor="llm"` returns HTTP 503, and the M11 rule-generation endpoints return HTTP 501.
+
 ## Regenerating the ANTLR parser
 
 Only needed after editing `grammar/EDL.g4`. Needs Java and the ANTLR tool jar (not committed):
@@ -149,7 +163,8 @@ From then on `git push` runs `scripts/check.sh` first and is blocked if it fails
 - `dsl/engine.py` — facade: load + validate rules (either parser), dispatch, release and discharge incidents
 - `runtime/pending.py` — pending FCFS queue of unmet unit requests
 - `runtime/events.py` — thread-safe event bus (one queue per subscriber)
-- `runtime/queries.py` — read-only views: fleet, pending requests, incident lookup
+- `runtime/queries.py` — read-only views: fleet, fleet coordinates, hospitals, incidents, pending requests, incident lookup
+- `api/` — FastAPI backend (`main.py`, `deps.py`, `schemas.py`, `serialize.py`, `routers/`), REST endpoints and `WS /ws/events`
 - `runtime/dispatcher.py` — the two concurrency models: message passing (`Dispatcher`, worker threads, sentinel shutdown) and shared memory
 - `runtime/unsafe_executor.py` — deliberately racy executor; refuses any database but a prepared temporary one
 - `runtime/race_lab.py` — runs safe/unsafe experiments on a temporary database, `RaceReport`

@@ -16,6 +16,9 @@ authors = [
 # Runtime dependencies are added, pinned, in the milestone that first needs them.
 dependencies = [
     "antlr4-python3-runtime==4.13.2",  # M3: must match the ANTLR tool version
+    "fastapi==0.168.3",                # M7: HTTP/WebSocket backend
+    "uvicorn==0.58.0",                 # M7: ASGI server
+    "websockets==17.4",                # M7: WebSocket protocol support for uvicorn
 ]
 
 [project.optional-dependencies]
@@ -24,10 +27,11 @@ dev = [
     "pytest-cov==7.1.0",
     "mypy==2.5.0",
     "black==26.12.0",
+    "httpx==0.29.0",                   # M7: FastAPI TestClient
 ]
 
 [tool.setuptools]
-packages = ["dsl", "dsl.antlr", "agent", "runtime"]
+packages = ["dsl", "dsl.antlr", "agent", "runtime", "api", "api.routers"]
 
 [tool.black]
 line-length = 88

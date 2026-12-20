@@ -10,13 +10,50 @@ Milestones from PROJECT_SPEC.md §14. One milestone at a time; stop and report a
 | M4 | Pending queue, `incident_hospital`, discharge, event bus, frozen plan/result | ✅ done (2026-12-19) |
 | M5 | Dispatcher, unsafe executor, race lab | ✅ done (2026-12-19) |
 | M6 | CLI | ✅ done (2026-12-19) |
-| M7 | FastAPI backend + WebSocket | ⬜ |
+| M7 | FastAPI backend + WebSocket | ✅ done (2026-12-20) |
 | M8 | Frontend pages 1–3 | ⬜ |
 | M9 | Frontend pages 4–5 | ⬜ |
 | M10 | LLM client, `LLMExtractor`, evaluation | ⬜ |
 | M11 | Rule-authoring assistant | ⬜ |
 | M12 | Docs | ⬜ |
 | M13 | DFA lexer (optional) | ⬜ |
+
+---
+
+## M7 — FastAPI backend + WebSocket
+
+**Done**
+- Tests first: `tests/test_api.py` (48 tests with partition table at top) using FastAPI `TestClient` with isolated temporary databases and private `EventBus` instances, plus 2 new query tests in `tests/test_queries.py`.
+- `api/` package (strict mypy, NumPy docstrings with Pre/Post):
+  - `api/main.py`: `create_app(...)` factory and module-level `app = create_app()`, CORS for the Vite dev server (`http://localhost:5173`, `http://127.0.0.1:5173`), OpenAPI docs at `/docs`, `GET /api/health`, and `POST /api/dev/reset` registered only when `EDL_DEV=1`.
+  - `api/deps.py`: immutable `AppState` and `get_state` dependency.
+  - `api/schemas.py`: Pydantic v2 schemas mirroring `Incident`, `ExtractionResult`, `DispatchPlan`, `DispatchResult`, `ReleaseResult`, `BedRelease`, `PendingRequest`, `UnitDetails`, `HospitalStatus`, `IncidentRecord`, `RaceReport`, rule summaries/validation AST & errors, and health.
+  - `api/serialize.py`: pure converters from domain ADTs and AST nodes (`ast_to_dict` includes node `type` and `line` fields so handwritten vs ANTLR AST equality is directly comparable).
+  - `api/routers/dispatch.py`: `POST /api/extract` (503 for `extractor="llm"`), `POST /api/dispatch`, `POST /api/incidents/{incident_id}/release` (404 on unknown id), `POST /api/incidents/{incident_id}/discharge` (404 on unknown id, 200 with `discharged=false` if no active bed).
+  - `api/routers/state.py`: `GET /api/fleet`, `/api/hospitals`, `/api/incidents`, `/api/pending`.
+  - `api/routers/rules.py`: `GET /api/rules`, `POST /api/rules/validate` (`handwritten` | `antlr`), plus M11 stubs `POST /api/rules/generate` and `POST /api/rules/generations/{gen_id}/approve` returning HTTP 501.
+  - `api/routers/race.py`: `POST /api/race/run`.
+  - `api/routers/events.py`: `WS /ws/events` bridging `runtime/events.py` to asyncio via a daemon reader thread and `loop.call_soon_threadsafe`.
+- `runtime/queries.py`: added read-only `fleet_details`, `hospitals`, and `incidents` helpers (each opens and closes its own SQLite connection; existing `UnitStatus`, `fleet`, `pending`, `incident_exists` are unchanged).
+- `pyproject.toml`: pinned `fastapi==0.168.3`, `uvicorn==0.58.0`, `websockets==17.4` (runtime) and `httpx==0.29.0` (dev); added `api` and `api.routers` to `[tool.setuptools]`.
+- `mypy.ini`: added `api` to `files` (strict mode applies automatically).
+- `README.md`: added "Running the API" section and updated layout list.
+
+**Acceptance**
+- Every §10 endpoint is implemented and tested with `TestClient`, including error cases (`422` invalid incident/text/params, `404` unknown incident id, `503` LLM extract, `501` M11 rule generation stubs, `404` disabled dev reset).
+- `POST /api/rules/validate` reports syntax errors at the exact line and column for both parsers and returns identical serialized ASTs for `dispatch_rules.edl`.
+- `WS /ws/events` receives `unit_assigned` after a dispatch and cleans up its subscriber on disconnect.
+- 8 concurrent `POST /api/dispatch` requests run against the shared SQLite DB with sync endpoints in FastAPI's threadpool: 4 reachable ALS units claimed, 0 double-assigned, 4 queued.
+- OpenAPI docs load at `/docs`.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `bash scripts/check.sh` | All checks passed (`black`: 54 unchanged, `mypy`: 59 files clean, `pytest -m "not slow"`: 551 passed, 1 skipped, coverage 94 %) |
+| `bash scripts/check.sh --slow` | All checks passed (slow: 1000 safe race-lab runs, 1 min 38 s) |
+
+Fixed BUG-005 (intermittent `CancelledError` on `/ws/events` shutdown under `TestClient`, logged in `docs/BUGS.md`).
 
 ---
 
@@ -255,6 +292,12 @@ No new bugs were found in M5.
 - **D34 (M6) — Follow-up questions.** The CLI asks only for the facts the agent reports missing (type, location). It checks the answer itself: the type must be one of `TYPES`, and the place must be known to the gazetteer. Otherwise it asks again. A blank answer or end of input cancels the incident, and nothing is written. The CLI dispatches without a confirmation step (§6.10: "type emergency -> extraction -> dispatch").
 - **D35 (M6) — Exit codes and messages.** 0 for success, including "nothing to release" and "no bed held"; 1 for an unknown incident id or rules that do not load; 2 for argparse usage errors. Messages go to stdout so that a scripted session reads in order.
 - **D36 (M6) — Windows consoles.** The CLI's own text is ASCII. On a real console, stdin and stdout are switched to `errors="replace"`, so neither unencodable output nor undecodable input can crash a session (BUG-001).
+- **D37 (M7) — LLM-dependent endpoints deferred to M10/M11.** Until M10/M11 add the LLM client and rule-authoring assistant, `GET /api/health` returns `llm_enabled=false`, `POST /api/extract` with `extractor="llm"` returns HTTP 503 (`"LLM features not configured"`), and `POST /api/rules/generate` and `POST /api/rules/generations/{id}/approve` return HTTP 501 (`"Not implemented until M11"`).
+- **D38 (M7) — Discharge 404 on unknown incident id.** `dsl.executor.discharge_patient` returns `None` for both unknown ids and incidents without an active bed. Without modifying the executor, `POST /api/incidents/{id}/discharge` checks `runtime.queries.incident_exists` first and returns HTTP 404 for unknown ids and HTTP 200 (`discharged=false`, `bed=null`) when the incident exists but holds no active bed.
+- **D39 (M7) — Validation error shape.** `DSLSyntaxError` carries `line` and `col`, while `dsl.validator.ValidationError` carries `rule` and `line` (no column). `POST /api/rules/validate` returns `{line, col, message, rule}` with `col=null` for static validation errors and `rule=null` for syntax errors. `parser` defaults to `"handwritten"`.
+- **D40 (M7) — Sync endpoints and per-request connections.** All HTTP endpoints use sync (`def`) handlers so they execute concurrently in FastAPI's threadpool. Each request opens and closes its own SQLite connection via `dsl.executor` or `runtime.queries`. Only `WS /ws/events` is `async def`, bridging the thread-safe `EventBus` via `loop.call_soon_threadsafe`.
+- **D41 (M7) — Dev reset endpoint.** `POST /api/dev/reset` is registered only when `EDL_DEV=1` (evaluated inside `create_app()`), returning HTTP 404 otherwise. `EDL_DB` and `EDL_RULES` mirror the CLI's default paths (`edl.db` and `rules/dispatch_rules.edl`).
+- **D42 (M7) — Separate `fleet_details` query.** `runtime/queries.py` adds `fleet_details`, `hospitals`, and `incidents` without altering the existing `UnitStatus` dataclass or `fleet()` signature used by the CLI and M6 tests.
 
 ## Open questions (to settle before the milestone named)
 

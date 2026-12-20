@@ -38,3 +38,12 @@ Every real bug found: reproduce → locate → cause → fix → regression test
 - **Cause:** a defect in the tests, not in the engine. CPython closes the connection only when it is garbage-collected, and warns.
 - **Fix:** an autouse fixture in `tests/test_dsl.py` records every connection the tests open and closes them after each test. No test input or assertion changed (decision D21).
 - **Regression check:** `bash scripts/check.sh` shows no warnings; the suite also passes with `-W error::ResourceWarning`.
+
+## BUG-005 — Intermittent `CancelledError` when closing `/ws/events` under `TestClient`
+
+- **Found:** M7, while re-running `bash scripts/check.sh --slow` to verify M1–M7.
+- **Reproduce:** `tests/test_api.py::test_websocket_receives_unit_assigned_after_dispatch` intermittently raised `concurrent.futures._base.CancelledError` on exiting `with client.websocket_connect("/ws/events")`.
+- **Locate:** `api/routers/events.py`, `stream_events` `finally:` block (`await asyncio.gather(recv_task, next_task, return_exceptions=True)`).
+- **Cause:** Starlette's `TestClient.__exit__` sends `websocket.disconnect` and immediately cancels the `anyio.CancelScope` wrapping the WebSocket task. Calling `await asyncio.gather(...)` inside `finally:` yielded to the event loop, so cancellation interrupted `finally:` before `worker.join(timeout=1.0)` ran and propagated `CancelledError` back out of `TestClient.__exit__`.
+- **Fix:** kept the `finally:` block synchronous (stop event, unsubscribe, cancel pending tasks with a done-callback to consume any non-cancellation exception, then `worker.join(timeout=1.0)`).
+- **Regression check:** `tests/test_api.py::test_websocket_receives_unit_assigned_after_dispatch` also asserts `bus.subscriber_count() == 0` after disconnect; `bash scripts/check.sh --slow` passes cleanly.
