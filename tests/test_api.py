@@ -21,7 +21,8 @@ read views    : GET /api/fleet (seed order, coords, assigned status) ·
                 GET /api/places (gazetteer entries incl. Blue Area & G-9)
 rules         : GET /api/rules (source + rule summaries) · POST /api/rules/validate
                 valid with handwritten & antlr (identical ASTs) · syntax error
-                (exact line & col, both parsers) · validator error (col=None,
+                (exact line & col, both parsers) · operator at end of input
+                (BUG-007, error not 500) · validator error (col=None,
                 rule set) · unknown parser (422)
 rule assistant: every app uses a temporary approved-rules file, so rules approved
                 locally in rules/approved_generated.edl never change results ·
@@ -483,6 +484,19 @@ def test_validate_syntax_error_line_and_col(client: TestClient, parser: str) -> 
     assert err["col"] == 3
     assert err["rule"] is None
     assert err["message"]
+
+
+@pytest.mark.parametrize("parser", ["handwritten", "antlr"])
+def test_validate_operator_at_end_of_input_is_an_error_not_a_500(
+    client: TestClient, parser: str
+) -> None:
+    # BUG-007: typing "... >" in the Rules lab returned HTTP 500 (handwritten).
+    bad = "RULE r: WHEN incident.injured >"
+    resp = client.post("/api/rules/validate", json={"source": bad, "parser": parser})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["valid"] is False
+    assert (body["errors"][0]["line"], body["errors"][0]["col"]) == (1, 32)
 
 
 def test_validate_semantic_error(client: TestClient) -> None:

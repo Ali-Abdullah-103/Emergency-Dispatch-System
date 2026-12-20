@@ -16,7 +16,8 @@ valid snippet : each clause kind · clauses in any order · repeated NOTIFY · n
 invalid       : tests/data/invalid_edl.py (36 snippets): lexer errors, parser
                 errors, semantic errors raised while parsing (whole-number count,
                 duplicate clause), error ordering (lexer before parser, earliest
-                error wins), empty program, Unicode digits (BUG-002)
+                error wins), empty program, Unicode digits (BUG-002), comparison
+                operator as the last character (BUG-007)
 entry point   : unknown parser name
 """
 

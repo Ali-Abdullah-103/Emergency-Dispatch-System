@@ -2,7 +2,7 @@
 
 Partitions
 ----------
-uml diagrams  : each of class / sequence / component / concurrency exists ·
+uml diagrams  : each of class / sequence / component / concurrency / dfa exists ·
                 has a ```mermaid block · block uses the expected diagram type
 class diagram : names every ADT of spec §9 · every class it names exists in
                 the Python sources (a class or a `Name = Union[...]` alias)
@@ -30,6 +30,7 @@ DIAGRAMS = {
     "sequence.md": "sequenceDiagram",
     "component.md": "flowchart",
     "concurrency.md": "sequenceDiagram",
+    "dfa.md": "stateDiagram-v2",
 }
 
 SPEC_ADTS = (

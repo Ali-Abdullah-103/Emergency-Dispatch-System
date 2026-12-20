@@ -141,4 +141,9 @@ INVALID: list[tuple[str, str, int, int]] = [
         3,
         14,
     ),
+    # BUG-007: a comparison operator as the very last character crashed the
+    # hand-written lexer with IndexError instead of DSLSyntaxError.
+    ("trailing_greater_than", "RULE r: WHEN incident.injured >", 1, 32),
+    ("trailing_less_than", "RULE r: WHEN incident.injured <", 1, 32),
+    ("lone_less_than", "<", 1, 1),
 ]
