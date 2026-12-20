@@ -1,0 +1,66 @@
+[
+  {
+    "name": "residential fire, no injuries",
+    "incident": {"type": "fire", "description": "Kitchen fire in a house", "lat": 33.6930, "lon": 73.0310, "building": "residential", "injured": 0}
+  },
+  {
+    "name": "high-rise fire with injured and trapped (spec 1.1)",
+    "incident": {"type": "fire", "description": "Fire on the 14th floor of a building in Blue Area, 2 people injured and one trapped", "lat": 33.7100, "lon": 73.0550, "floors": 14, "injured": 2, "trapped": true}
+  },
+  {
+    "name": "industrial fire with burns and hazmat",
+    "incident": {"type": "fire", "description": "Factory fire, three workers with severe burns", "lat": 33.6670, "lon": 73.0760, "building": "industrial", "injured": 3, "hazmat": true}
+  },
+  {
+    "name": "commercial fire, low floors",
+    "incident": {"type": "fire", "description": "Small fire at a shop", "lat": 33.7100, "lon": 73.0550, "building": "commercial", "floors": 3, "injured": 0}
+  },
+  {
+    "name": "cardiac arrest",
+    "incident": {"type": "medical", "description": "Heart attack in Blue Area", "lat": 33.7100, "lon": 73.0550, "condition": "cardiac"}
+  },
+  {
+    "name": "cardiac arrest, high severity, far south",
+    "incident": {"type": "medical", "description": "Man collapsed, not breathing", "lat": 33.5300, "lon": 73.1150, "condition": "cardiac", "severity": "high"}
+  },
+  {
+    "name": "minor medical call",
+    "incident": {"type": "medical", "description": "Child choking but breathing", "lat": 33.7294, "lon": 73.0750, "condition": "breathing", "severity": "low"}
+  },
+  {
+    "name": "major road accident",
+    "incident": {"type": "accident", "description": "Serious collision, 5 victims hurt", "lat": 33.6930, "lon": 73.0310, "injured": 5, "severity": "high"}
+  },
+  {
+    "name": "minor road accident",
+    "incident": {"type": "accident", "description": "Car crash, one person hurt", "lat": 33.6980, "lon": 72.9800, "injured": 1}
+  },
+  {
+    "name": "accident with a trapped driver",
+    "incident": {"type": "accident", "description": "Car overturned, driver trapped", "lat": 33.6670, "lon": 73.0760, "injured": 0, "trapped": true}
+  },
+  {
+    "name": "mass-casualty accident",
+    "incident": {"type": "accident", "description": "Bus overturned, 12 people injured", "lat": 33.5970, "lon": 73.0480, "injured": 12}
+  },
+  {
+    "name": "armed crime",
+    "incident": {"type": "crime", "description": "Armed robbery at a bank", "lat": 33.7100, "lon": 73.0550, "armed": true, "building": "commercial"}
+  },
+  {
+    "name": "unarmed crime",
+    "incident": {"type": "crime", "description": "Break-in at a house", "lat": 33.6980, "lon": 72.9800, "armed": false, "building": "residential"}
+  },
+  {
+    "name": "chemical spill",
+    "incident": {"type": "chemical", "description": "Chemical spill at a factory", "lat": 33.6600, "lon": 73.1400, "hazmat": true, "building": "industrial", "injured": 2}
+  },
+  {
+    "name": "gas leak reported as other (MATCHES)",
+    "incident": {"type": "other", "description": "Strong smell of gas leaking near the market", "lat": 33.5970, "lon": 73.0480}
+  },
+  {
+    "name": "nothing matches",
+    "incident": {"type": "other", "description": "Noise complaint", "lat": 33.7294, "lon": 73.0750}
+  }
+]

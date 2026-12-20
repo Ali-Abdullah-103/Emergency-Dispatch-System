@@ -22,7 +22,13 @@ read views    : GET /api/fleet (seed order, coords, assigned status) ·
 rules         : GET /api/rules (source + rule summaries) · POST /api/rules/validate
                 valid with handwritten & antlr (identical ASTs) · syntax error
                 (exact line & col, both parsers) · validator error (col=None,
-                rule set) · unknown parser (422) · generate & approve stubs (501)
+                rule set) · unknown parser (422)
+rule assistant: generate without LLM (503) · blank policy (422) · generate with
+                fake LLM (200, report persisted, status ready) · approve passing
+                report (200, rule appended to the approved file only, engine
+                reloaded so /api/dispatch fires it, GET /api/rules lists it,
+                rule_approved event, health rules_loaded=13) · approve again
+                (409) · approve failed report (409) · approve unknown id (404)
 race          : safe default run (0 conflicts) · unsafe small run (valid report)
                 · invalid bounds / executor / model (422)
 health & docs : GET /api/health (llm_enabled=False, rules_loaded=12) ·
@@ -495,14 +501,128 @@ def test_validate_unknown_parser_returns_422(client: TestClient) -> None:
     assert resp.status_code == 422
 
 
-def test_rules_generate_and_approve_return_501(client: TestClient) -> None:
-    gen = client.post("/api/rules/generate", json={"policy": "Send 2 trucks for fire"})
-    assert gen.status_code == 501
-    assert "M11" in gen.json()["detail"]
+GEN_RULE = """RULE commercial_fire PRIORITY 65:
+  WHEN incident.type == "fire" AND incident.building == "commercial"
+       AND incident.floors >= 3
+  DISPATCH 1 fire_truck WITH "ladder"
+  WITHIN 15 km
+  NOTIFY "fire_chief"
+END
+"""
 
-    app_resp = client.post("/api/rules/generations/1/approve")
-    assert app_resp.status_code == 501
-    assert "M11" in app_resp.json()["detail"]
+GEN_RESPONSE: dict[str, object] = {
+    "rule": GEN_RULE,
+    "trigger_incident": {"type": "fire", "building": "commercial", "floors": 5},
+    "non_trigger_incident": {"type": "fire", "building": "residential", "floors": 5},
+}
+
+
+def make_assistant_client(
+    tmp_path: Path, responses: list[dict[str, object]], bus: EventBus | None = None
+) -> tuple[TestClient, Path]:
+    from agent.llm.client import FakeLLMClient
+
+    approved = tmp_path / "approved_generated.edl"
+    app = create_app(
+        db_path=str(tmp_path / "assistant.db"),
+        rules_path=str(RULES),
+        approved_rules_path=str(approved),
+        bus=bus or EventBus(),
+        llm_client=FakeLLMClient(responses),
+    )
+    return TestClient(app), approved
+
+
+def test_rules_generate_without_llm_returns_503(client: TestClient) -> None:
+    resp = client.post("/api/rules/generate", json={"policy": "Send 2 trucks for fire"})
+    assert resp.status_code == 503
+    assert "LLM" in resp.json()["detail"]
+
+
+def test_rules_approve_unknown_id_returns_404(client: TestClient) -> None:
+    resp = client.post("/api/rules/generations/1/approve")
+    assert resp.status_code == 404
+
+
+def test_rules_generate_blank_policy_returns_422(tmp_path: Path) -> None:
+    c, _ = make_assistant_client(tmp_path, [GEN_RESPONSE])
+    assert c.post("/api/rules/generate", json={"policy": "   "}).status_code == 422
+
+
+def test_rules_generate_and_approve_flow(tmp_path: Path) -> None:
+    bus = EventBus()
+    c, approved = make_assistant_client(tmp_path, [GEN_RESPONSE], bus=bus)
+    rules_before = RULES.read_bytes()
+    assert c.get("/api/health").json()["llm_enabled"] is True
+
+    gen = c.post(
+        "/api/rules/generate", json={"policy": "Ladder truck for tall shops on fire"}
+    )
+    assert gen.status_code == 200
+    body = gen.json()
+    assert body["status"] == "ready"
+    assert body["all_passed"] is True
+    assert body["approved"] is False
+    assert body["attempts"] == 1
+    assert body["rule_name"] == "commercial_fire"
+    assert [g["name"] for g in body["gates"]] == [
+        "parse",
+        "validate",
+        "trigger",
+        "suite",
+    ]
+    assert all(g["status"] == "passed" for g in body["gates"])
+    gen_id = body["generation_id"]
+    assert isinstance(gen_id, int)
+
+    with bus.subscribe() as sub:
+        ok = c.post(f"/api/rules/generations/{gen_id}/approve")
+        kinds = [e.kind for e in sub.drain()]
+    assert ok.status_code == 200
+    assert ok.json()["rule_name"] == "commercial_fire"
+    assert ok.json()["rules_loaded"] == 13
+    assert "rule_approved" in kinds
+
+    assert RULES.read_bytes() == rules_before
+    assert "RULE commercial_fire" in approved.read_text(encoding="utf-8")
+    assert c.get("/api/health").json()["rules_loaded"] == 13
+
+    files = c.get("/api/rules").json()["files"]
+    assert [f["name"] for f in files] == [
+        "dispatch_rules.edl",
+        "approved_generated.edl",
+    ]
+    assert [r["name"] for r in files[1]["rules"]] == ["commercial_fire"]
+
+    incident = {
+        "type": "fire",
+        "description": "Fire in a 5-storey office plaza",
+        "lat": 33.7100,
+        "lon": 73.0550,
+        "location_name": "Blue Area",
+        "building": "commercial",
+        "floors": 5,
+    }
+    dispatched = c.post("/api/dispatch", json={"incident": incident})
+    assert dispatched.status_code == 200
+    assert "commercial_fire" in dispatched.json()["plan"]["fired_rules"]
+
+    again = c.post(f"/api/rules/generations/{gen_id}/approve")
+    assert again.status_code == 409
+
+
+def test_rules_approve_failed_report_returns_409(tmp_path: Path) -> None:
+    clash = dict(
+        GEN_RESPONSE, rule=GEN_RULE.replace("commercial_fire", "fire_highrise")
+    )
+    c, approved = make_assistant_client(tmp_path, [clash, clash, clash])
+    body = c.post("/api/rules/generate", json={"policy": "Ladder trucks"}).json()
+    assert body["status"] == "failed"
+    assert body["all_passed"] is False
+    assert body["attempts"] == 3
+    resp = c.post(f"/api/rules/generations/{body['generation_id']}/approve")
+    assert resp.status_code == 409
+    assert not approved.exists() or "RULE" not in approved.read_text(encoding="utf-8")
 
 
 # ---------------------------------------------------------------- /api/race/run

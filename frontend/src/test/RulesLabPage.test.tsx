@@ -9,7 +9,8 @@
  * syntax error   : line & col shown; clicking error moves editor selection;
  *                  line marker rendered
  * semantic error : col=null, rule shown
- * M11 stub       : AI rule assistant placeholder visible
+ * AI assistant   : rule assistant panel mounted (details in
+ *                  RuleAssistantPanel.test.tsx)
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -165,7 +166,9 @@ describe("RulesLabPage", () => {
       "ASTs identical ✓",
     );
     expect(screen.getByTestId("ast-tree")).toHaveTextContent("demo");
-    expect(screen.getByText(/Milestone M11/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "AI rule assistant" }),
+    ).toBeInTheDocument();
   });
 
   it("reports syntax errors at exact line/col and marks the editor line", async () => {
