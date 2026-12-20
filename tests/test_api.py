@@ -23,7 +23,9 @@ rules         : GET /api/rules (source + rule summaries) · POST /api/rules/vali
                 valid with handwritten & antlr (identical ASTs) · syntax error
                 (exact line & col, both parsers) · validator error (col=None,
                 rule set) · unknown parser (422)
-rule assistant: generate without LLM (503) · blank policy (422) · generate with
+rule assistant: every app uses a temporary approved-rules file, so rules approved
+                locally in rules/approved_generated.edl never change results ·
+                generate without LLM (503) · blank policy (422) · generate with
                 fake LLM (200, report persisted, status ready) · approve passing
                 report (200, rule appended to the approved file only, engine
                 reloaded so /api/dispatch fires it, GET /api/rules lists it,
@@ -89,7 +91,13 @@ def make_client(
 ) -> tuple[TestClient, str, EventBus]:
     db_path = str(tmp_path / "api.db")
     event_bus = bus or EventBus()
-    app = create_app(db_path=db_path, rules_path=str(RULES), bus=event_bus, dev=dev)
+    app = create_app(
+        db_path=db_path,
+        rules_path=str(RULES),
+        approved_rules_path=str(tmp_path / "approved_generated.edl"),
+        bus=event_bus,
+        dev=dev,
+    )
     return TestClient(app), db_path, event_bus
 
 
@@ -225,6 +233,7 @@ def test_extract_llm_enabled_when_configured(tmp_path: Path) -> None:
     app = create_app(
         db_path=str(tmp_path / "llm.db"),
         rules_path=str(RULES),
+        approved_rules_path=str(tmp_path / "approved_generated.edl"),
         bus=EventBus(),
         llm_extractor=LLMExtractor(fake),
     )
@@ -709,7 +718,11 @@ def test_dev_reset_reads_env_var(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("EDL_DEV", "1")
-    app = create_app(db_path=str(tmp_path / "env.db"), rules_path=str(RULES))
+    app = create_app(
+        db_path=str(tmp_path / "env.db"),
+        rules_path=str(RULES),
+        approved_rules_path=str(tmp_path / "approved_generated.edl"),
+    )
     client = TestClient(app)
     assert client.post("/api/dev/reset").status_code == 200
 
