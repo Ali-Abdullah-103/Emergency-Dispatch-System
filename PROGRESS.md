@@ -11,12 +11,42 @@ Milestones from PROJECT_SPEC.md §14. One milestone at a time; stop and report a
 | M5 | Dispatcher, unsafe executor, race lab | ✅ done (2026-12-19) |
 | M6 | CLI | ✅ done (2026-12-19) |
 | M7 | FastAPI backend + WebSocket | ✅ done (2026-12-20) |
-| M8 | Frontend pages 1–3 | ⬜ |
+| M8 | Frontend pages 1–3 | ✅ done (2026-12-20) |
 | M9 | Frontend pages 4–5 | ⬜ |
 | M10 | LLM client, `LLMExtractor`, evaluation | ⬜ |
 | M11 | Rule-authoring assistant | ⬜ |
 | M12 | Docs | ⬜ |
 | M13 | DFA lexer (optional) | ⬜ |
+
+---
+
+## M8 — Frontend pages 1–3
+
+**Done (on `m8-frontend`)**
+- Backend support: added read-only `GET /api/places` (`api/routers/state.py`, `PlaceOut` in `api/schemas.py`) exposing `agent.gazetteer.all_places()`, with test coverage in `tests/test_api.py`.
+- `frontend/` scaffold (React 19, TypeScript `strict: true` + `noUncheckedIndexedAccess`, Vite 6, Tailwind CSS v4, React-Leaflet, TanStack Query, ESLint, Vitest + React Testing Library, Playwright, `openapi-typescript` script `npm run gen:api`).
+- API & live events:
+  - `src/api/schema.ts` mirroring FastAPI's OpenAPI schema (regenerated with `npm run gen:api`).
+  - `src/api/client.ts` typed fetch wrappers (no dispatch logic in the frontend).
+  - `src/api/queries.ts` TanStack Query hooks and mutations.
+  - `src/api/useEvents.ts` native `/ws/events` WebSocket hook with reconnect, query cache invalidation, and `pending_served` flash tracking.
+- Layout & pages (clean light theme with left sidebar inspired by ELASPY's PyData Sphinx documentation layout; zero code reused):
+  - `Layout.tsx`: left sidebar nav (Operations + M9 lab placeholders), live counters (units available, active incidents, pending queue), WebSocket feed indicator, rules/parser summary.
+  - Page 1 (`DispatchConsolePage.tsx`): operator text input, Rules/LLM toggle (LLM disabled when `llm_enabled=false`), `EvidenceText.tsx` hover highlights (`field = value`), `IncidentForm.tsx` (missing required fields highlighted red, place picker from `/api/places`), `ResultPanel.tsx` (rules fired with priorities from `/api/rules`, assignments table, hospital, shortfalls, notifications).
+  - Page 2 (`LiveMapPage.tsx` + `MapView.tsx`): React-Leaflet + OpenStreetMap tiles showing stations (derived from fleet), hospitals with free beds, status-coloured units, active incidents, and dashed assignment polylines updated via WebSocket.
+  - Page 3 (`FleetQueuePage.tsx`): `PendingQueue.tsx` (FCFS oldest first + served flash), `IncidentsPanel.tsx` (Release and Discharge actions), `FleetTable.tsx` (filter by kind/status).
+- Tests: Vitest/RTL suites (`EvidenceText.test.tsx`, `Layout.test.tsx`, `DispatchConsolePage.test.tsx`, `FleetQueuePage.test.tsx`) with partition tables, plus Playwright E2E (`e2e/dispatch-flow.spec.ts`).
+- `README.md`: added "Running the frontend" (install, dev server, checks, `gen:api`, Playwright E2E) and `GET /api/places`.
+
+**Checks**
+- `bash scripts/check.sh --python-only`: All checks passed (`black`: 54 unchanged, `mypy`: 59 files clean, `pytest -m "not slow"`: 552 passed, 1 skipped, coverage 94 %).
+- Frontend (`npm run lint`, `npm run typecheck`, `npm test`, `npm run build`): All passed — ESLint 0 errors / 0 warnings, `tsc --noEmit` 0 errors, Vitest 4/4 files (9/9 tests) passed, production bundle built cleanly (`dist/`).
+- Fixes caught by checks before merge:
+  - Added `src/vite-env.d.ts` for `import.meta.env` and removed `@types/node` dependency from `playwright.config.ts`.
+  - Extracted draft helpers from `IncidentForm.tsx` into `incidentDraft.ts` (clears Fast Refresh lint warnings).
+  - Fixed stale `missing` prop in `IncidentForm.tsx` so **Dispatch units** enables immediately once the operator fills a missing location.
+  - Switched `EvidenceText.tsx` hover tooltip to CSS `after:content-[attr(data-tooltip)]` so tooltips do not pollute DOM text content or screen readers.
+- Playwright E2E (`npm run test:e2e`): written in `frontend/e2e/dispatch-flow.spec.ts`; run locally once Chromium finishes installing.
 
 ---
 
@@ -298,6 +328,10 @@ No new bugs were found in M5.
 - **D40 (M7) — Sync endpoints and per-request connections.** All HTTP endpoints use sync (`def`) handlers so they execute concurrently in FastAPI's threadpool. Each request opens and closes its own SQLite connection via `dsl.executor` or `runtime.queries`. Only `WS /ws/events` is `async def`, bridging the thread-safe `EventBus` via `loop.call_soon_threadsafe`.
 - **D41 (M7) — Dev reset endpoint.** `POST /api/dev/reset` is registered only when `EDL_DEV=1` (evaluated inside `create_app()`), returning HTTP 404 otherwise. `EDL_DB` and `EDL_RULES` mirror the CLI's default paths (`edl.db` and `rules/dispatch_rules.edl`).
 - **D42 (M7) — Separate `fleet_details` query.** `runtime/queries.py` adds `fleet_details`, `hospitals`, and `incidents` without altering the existing `UnitStatus` dataclass or `fleet()` signature used by the CLI and M6 tests.
+- **D43 (M8) — ELASPY reference layout.** ELASPY has no frontend code (it is a pure Python simulator with PyData Sphinx documentation). The UI adopts a clean light surface and persistent left-sidebar layout using original React/Tailwind components, with zero code copied (GPL-3).
+- **D44 (M8) — `GET /api/places` endpoint.** Added a small read-only endpoint exposing `agent.gazetteer.all_places()` so the Dispatch console's missing-location picker stays driven by the backend instead of hardcoding coordinates in the frontend.
+- **D45 (M8) — Rule priorities and stations derived from existing APIs.** Rule priorities in the Dispatch console result panel are looked up from `GET /api/rules`; map station markers are grouped from `GET /api/fleet`.
+- **D46 (M8) — Vite proxy and E2E script split.** Vite proxies `/api` and `/ws` to `localhost:8000` in dev; Playwright runs via `npm run test:e2e` rather than `npm test` so `scripts/check.sh` stays fast and self-contained with Vitest.
 
 ## Open questions (to settle before the milestone named)
 

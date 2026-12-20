@@ -102,6 +102,43 @@ uvicorn api.main:app --reload
 - Dev reset endpoint: set `EDL_DEV=1` to enable `POST /api/dev/reset` (disabled with HTTP 404 otherwise).
 - CORS allows the Vite dev server (`http://localhost:5173`).
 - LLM-backed features arrive in M10/M11: `GET /api/health` reports `llm_enabled: false`, `POST /api/extract` with `extractor="llm"` returns HTTP 503, and the M11 rule-generation endpoints return HTTP 501.
+- Location lookup: `GET /api/places` returns the gazetteer places (sectors and named landmarks) used by the frontend location picker.
+
+## Running the frontend (React + TypeScript)
+
+Requires **Node ≥ 20** and the FastAPI backend running on port `8000`.
+
+```bash
+cd frontend
+npm install                   # first time only (creates/syncs package-lock.json)
+npm run dev                   # starts Vite on http://localhost:5173
+```
+
+The Vite dev server proxies `/api` and `/ws` requests to `http://localhost:8000`, so start the API alongside it (set `EDL_DEV=1` if you want the reset endpoint enabled):
+
+```bash
+EDL_DEV=1 uvicorn api.main:app --reload
+```
+
+Frontend checks and utilities (run inside `frontend/`):
+
+```bash
+npm run lint                  # ESLint
+npm run typecheck             # TypeScript strict check
+npm test                      # Vitest + React Testing Library
+npm run build                 # Production build (dist/)
+npm run gen:api               # Regenerate src/api/schema.ts from http://localhost:8000/openapi.json
+```
+
+Playwright end-to-end test (install Chromium once first):
+
+```bash
+cd frontend
+npx playwright install chromium
+npm run test:e2e
+```
+
+Playwright starts `EDL_DEV=1 .venv/bin/uvicorn api.main:app --port 8000` and Vite automatically, resets the database, extracts and dispatches the §1.1 sentence, verifies `AMB-03` is assigned in the fleet table, releases the incident, and confirms `AMB-03` is available again.
 
 ## Regenerating the ANTLR parser
 
@@ -164,7 +201,8 @@ From then on `git push` runs `scripts/check.sh` first and is blocked if it fails
 - `runtime/pending.py` — pending FCFS queue of unmet unit requests
 - `runtime/events.py` — thread-safe event bus (one queue per subscriber)
 - `runtime/queries.py` — read-only views: fleet, fleet coordinates, hospitals, incidents, pending requests, incident lookup
-- `api/` — FastAPI backend (`main.py`, `deps.py`, `schemas.py`, `serialize.py`, `routers/`), REST endpoints and `WS /ws/events`
+- `api/` — FastAPI backend (`main.py`, `deps.py`, `schemas.py`, `serialize.py`, `routers/`), REST endpoints (including `GET /api/places`) and `WS /ws/events`
+- `frontend/` — React + TypeScript (strict) + Vite + Tailwind CSS UI: Dispatch console, Live map (React-Leaflet), Fleet & queue, Vitest tests, and Playwright E2E test
 - `runtime/dispatcher.py` — the two concurrency models: message passing (`Dispatcher`, worker threads, sentinel shutdown) and shared memory
 - `runtime/unsafe_executor.py` — deliberately racy executor; refuses any database but a prepared temporary one
 - `runtime/race_lab.py` — runs safe/unsafe experiments on a temporary database, `RaceReport`

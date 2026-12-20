@@ -4,8 +4,15 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends
 
+from agent.gazetteer import all_places
 from api.deps import AppState, get_state
-from api.schemas import HospitalOut, IncidentRecordOut, PendingRequestOut, UnitOut
+from api.schemas import (
+    HospitalOut,
+    IncidentRecordOut,
+    PendingRequestOut,
+    PlaceOut,
+    UnitOut,
+)
 from api.serialize import (
     hospital_to_schema,
     incident_record_to_schema,
@@ -59,3 +66,17 @@ def get_pending(state: AppState = Depends(get_state)) -> list[PendingRequestOut]
     Pre: database initialized. Post: database unchanged; connection closed.
     """
     return [pending_to_schema(req) for req in pending(state.db_path)]
+
+
+@router.get("/places", response_model=list[PlaceOut])
+def get_places() -> list[PlaceOut]:
+    """Return all distinct gazetteer places (sectors and named landmarks).
+
+    Notes
+    -----
+    Pre: none. Post: returns a fresh sorted list; no database access.
+    """
+    return [
+        PlaceOut(name=p.name, lat=p.lat, lon=p.lon)
+        for p in sorted(all_places(), key=lambda place: place.name)
+    ]

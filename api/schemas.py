@@ -231,6 +231,14 @@ class HospitalOut(BaseModel):
     beds_available: int
 
 
+class PlaceOut(BaseModel):
+    """One known gazetteer location (sector or named place)."""
+
+    name: str
+    lat: float
+    lon: float
+
+
 class IncidentHospitalOut(BaseModel):
     """Hospital booking status for a stored incident."""
 
