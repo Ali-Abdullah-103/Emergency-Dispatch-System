@@ -2,11 +2,14 @@
 @import "leaflet/dist/leaflet.css";
 
 @theme {
-  --color-brand-50: #f0f5fa;
-  --color-brand-100: #dce7f2;
-  --color-brand-600: #1e4f7a;
-  --color-brand-700: #163d60;
-  --color-brand-800: #102e49;
+  --color-brand-50: #eff6ff;
+  --color-brand-100: #dbeafe;
+  --color-brand-500: #2563eb;
+  --color-brand-600: #1d4ed8;
+  --color-brand-700: #1e40af;
+  --color-brand-800: #1e3a8a;
+  --color-navy-900: #0f172a;
+  --color-navy-950: #090f1e;
 }
 
 @layer base {
@@ -26,8 +29,10 @@
       Helvetica,
       Arial,
       sans-serif;
-    background-color: #f8fafc;
-    color: #1e293b;
+    background-color: #f1f5f9;
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 }
 
@@ -49,4 +54,87 @@
 
 .animate-served-flash {
   animation: pending-served-flash 1.6s ease-out;
+}
+
+/* Live Map custom Leaflet markers and animations */
+.edl-div-icon {
+  background: transparent;
+  border: 0;
+}
+
+@keyframes edl-incident-pulse {
+  0% {
+    transform: translate(-50%, -50%) scale(0.75);
+    opacity: 0.85;
+  }
+  70% {
+    transform: translate(-50%, -50%) scale(2.1);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.1);
+    opacity: 0;
+  }
+}
+
+.edl-incident-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: rgba(239, 68, 68, 0.45);
+  animation: edl-incident-pulse 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes edl-unit-pulse {
+  0% {
+    transform: translate(-50%, -50%) scale(0.9);
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.85);
+    opacity: 0;
+  }
+}
+
+.edl-unit-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  animation: edl-unit-pulse 1.5s ease-out infinite;
+}
+
+@keyframes edl-dash-march {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.edl-route-dash {
+  animation: edl-dash-march 1.1s linear infinite;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 10px;
+  box-shadow:
+    0 10px 25px -5px rgba(15, 23, 42, 0.16),
+    0 4px 10px -4px rgba(15, 23, 42, 0.08);
+  border: 1px solid #e2e8f0;
+}
+
+.leaflet-popup-content {
+  margin: 10px 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edl-incident-ring,
+  .edl-unit-ring,
+  .edl-route-dash {
+    animation: none !important;
+  }
 }

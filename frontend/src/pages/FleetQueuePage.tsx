@@ -27,6 +27,12 @@ export function FleetQueuePage({ servedFlashes }: FleetQueuePageProps) {
   const [dischargingId, setDischargingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const available = fleet.filter((u) => u.status === "available").length;
+  const assigned = fleet.filter((u) => u.status === "assigned").length;
+  const activeIncidents = incidents.filter(
+    (inc) => inc.assigned_units.length > 0,
+  ).length;
+
   const handleRelease = async (incidentId: string) => {
     setReleasingId(incidentId);
     setFeedback(null);
@@ -68,12 +74,51 @@ export function FleetQueuePage({ servedFlashes }: FleetQueuePageProps) {
 
   return (
     <div className="space-y-6">
-      <header className="border-b border-slate-200 pb-4">
-        <h1 className="text-xl font-semibold text-slate-900">Fleet & queue</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Inspect unit availability, release or discharge incidents, and monitor
-          the pending FCFS queue.
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Fleet &amp; queue
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Inspect unit availability, release or discharge incidents, and
+            monitor the pending FCFS queue.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 shadow-2xs">
+            <div className="text-[11px] font-medium text-slate-500">
+              Available
+            </div>
+            <div className="tabular-nums text-lg font-bold text-emerald-700">
+              {available}
+            </div>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 shadow-2xs">
+            <div className="text-[11px] font-medium text-slate-500">
+              Assigned
+            </div>
+            <div className="tabular-nums text-lg font-bold text-red-700">
+              {assigned}
+            </div>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 shadow-2xs">
+            <div className="text-[11px] font-medium text-slate-500">
+              Active calls
+            </div>
+            <div className="tabular-nums text-lg font-bold text-slate-900">
+              {activeIncidents}
+            </div>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 shadow-2xs">
+            <div className="text-[11px] font-medium text-slate-500">
+              Pending FCFS
+            </div>
+            <div className="tabular-nums text-lg font-bold text-amber-700">
+              {pending.length}
+            </div>
+          </div>
+        </div>
       </header>
 
       <PendingQueue requests={pending} servedFlashes={servedFlashes} />

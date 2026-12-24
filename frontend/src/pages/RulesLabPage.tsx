@@ -79,7 +79,9 @@ export function RulesLabPage() {
   return (
     <div className="space-y-6">
       <header className="border-b border-slate-200 pb-4">
-        <h1 className="text-xl font-semibold text-slate-900">Rules lab</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          Rules lab
+        </h1>
         <p className="mt-1 text-sm text-slate-500">
           Inspect the active EDL rules, experiment in a scratch buffer, check
           syntax/static errors at line and column, and compare the handwritten
@@ -87,19 +89,19 @@ export function RulesLabPage() {
         </p>
       </header>
 
-      <section className="space-y-4 rounded-md border border-slate-200 bg-white p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-3.5">
           <div
-            className="inline-flex rounded border border-slate-300 bg-slate-50 p-0.5 text-xs"
+            className="inline-flex rounded-lg border border-slate-300 bg-slate-100/80 p-0.5 text-xs"
             role="group"
             aria-label="Rule buffer"
           >
             <button
               type="button"
               onClick={() => setBufferMode("file")}
-              className={`rounded px-3 py-1 font-medium transition-colors ${
+              className={`rounded-md px-3 py-1 font-medium transition-colors ${
                 bufferMode === "file"
-                  ? "bg-white text-brand-700 shadow-xs"
+                  ? "bg-white text-brand-700 shadow-2xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -108,9 +110,9 @@ export function RulesLabPage() {
             <button
               type="button"
               onClick={() => setBufferMode("scratch")}
-              className={`rounded px-3 py-1 font-medium transition-colors ${
+              className={`rounded-md px-3 py-1 font-medium transition-colors ${
                 bufferMode === "scratch"
-                  ? "bg-white text-brand-700 shadow-xs"
+                  ? "bg-white text-brand-700 shadow-2xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -123,14 +125,14 @@ export function RulesLabPage() {
               <button
                 type="button"
                 onClick={handleCopyToScratch}
-                className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:bg-slate-50"
               >
                 Copy to scratch
               </button>
             ) : null}
 
             <div
-              className="inline-flex rounded border border-slate-300 bg-slate-50 p-0.5 text-xs"
+              className="inline-flex rounded-lg border border-slate-300 bg-slate-100/80 p-0.5 text-xs"
               role="group"
               aria-label="Parser selection"
             >
@@ -139,9 +141,9 @@ export function RulesLabPage() {
                   key={p}
                   type="button"
                   onClick={() => setParser(p)}
-                  className={`rounded px-2.5 py-1 font-medium transition-colors ${
+                  className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
                     parser === p
-                      ? "bg-white text-brand-700 shadow-xs"
+                      ? "bg-white text-brand-700 shadow-2xs"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
@@ -154,34 +156,36 @@ export function RulesLabPage() {
               type="button"
               onClick={handleValidate}
               disabled={validateMutation.isPending || !activeSource.trim()}
-              className="rounded bg-brand-600 px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+              className="rounded-lg bg-brand-600 px-4 py-1.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300"
             >
               {validateMutation.isPending ? "Validating…" : "Validate"}
             </button>
           </div>
         </div>
 
-        <EdlEditor
-          ref={editorRef}
-          value={activeSource}
-          onChange={setScratchSource}
-          readOnly={bufferMode === "file"}
-          errors={activeResult?.errors ?? []}
-        />
+        <div className="space-y-4 p-5">
+          <EdlEditor
+            ref={editorRef}
+            value={activeSource}
+            onChange={setScratchSource}
+            readOnly={bufferMode === "file"}
+            errors={activeResult?.errors ?? []}
+          />
 
-        {validateError ? (
-          <div
-            role="alert"
-            className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-          >
-            {validateError}
-          </div>
-        ) : null}
+          {validateError ? (
+            <div
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+            >
+              {validateError}
+            </div>
+          ) : null}
+        </div>
       </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section className="rounded-md border border-slate-200 bg-white p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <section className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-5 py-3.5">
             <h2 className="text-sm font-semibold text-slate-900">
               Validation results ({parser})
             </h2>
@@ -198,42 +202,46 @@ export function RulesLabPage() {
             ) : null}
           </div>
 
-          {!activeResult ? (
-            <p className="text-xs text-slate-500">
-              Click Validate to run both parsers and static checks.
-            </p>
-          ) : activeResult.errors.length === 0 ? (
-            <p className="text-sm text-emerald-700">
-              No syntax or semantic errors found.
-            </p>
-          ) : (
-            <ul className="space-y-2" data-testid="validation-errors">
-              {activeResult.errors.map((err, idx) => (
-                <li key={idx}>
-                  <button
-                    type="button"
-                    onClick={() => editorRef.current?.jumpTo(err.line, err.col)}
-                    className="w-full rounded border border-red-200 bg-red-50/70 px-3 py-2 text-left text-xs text-red-800 hover:bg-red-100/70"
-                  >
-                    <span className="tabular-nums font-mono font-semibold">
-                      Line {err.line}
-                      {err.col !== null ? `, col ${err.col}` : ""}
-                    </span>
-                    {err.rule ? (
-                      <span className="ml-2 rounded bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-700">
-                        {err.rule}
+          <div className="p-5">
+            {!activeResult ? (
+              <p className="text-xs text-slate-500">
+                Click Validate to run both parsers and static checks.
+              </p>
+            ) : activeResult.errors.length === 0 ? (
+              <p className="text-sm font-medium text-emerald-700">
+                No syntax or semantic errors found.
+              </p>
+            ) : (
+              <ul className="space-y-2" data-testid="validation-errors">
+                {activeResult.errors.map((err, idx) => (
+                  <li key={idx}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        editorRef.current?.jumpTo(err.line, err.col)
+                      }
+                      className="w-full rounded-lg border border-red-200 bg-red-50/70 px-3.5 py-2.5 text-left text-xs text-red-800 transition-colors hover:bg-red-100/70"
+                    >
+                      <span className="tabular-nums font-mono font-semibold">
+                        Line {err.line}
+                        {err.col !== null ? `, col ${err.col}` : ""}
                       </span>
-                    ) : null}
-                    <div className="mt-0.5 text-red-700">{err.message}</div>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+                      {err.rule ? (
+                        <span className="ml-2 rounded bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-700">
+                          {err.rule}
+                        </span>
+                      ) : null}
+                      <div className="mt-0.5 text-red-700">{err.message}</div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </section>
 
-        <section className="rounded-md border border-slate-200 bg-white p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <section className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-5 py-3.5">
             <h2 className="text-sm font-semibold text-slate-900">
               AST view ({parser})
             </h2>
@@ -251,7 +259,9 @@ export function RulesLabPage() {
             ) : null}
           </div>
 
-          <AstTree node={activeResult?.ast ?? null} />
+          <div className="p-5">
+            <AstTree node={activeResult?.ast ?? null} />
+          </div>
         </section>
       </div>
 

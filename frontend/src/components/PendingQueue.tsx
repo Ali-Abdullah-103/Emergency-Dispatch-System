@@ -12,10 +12,10 @@ export function PendingQueue({ requests, servedFlashes }: PendingQueueProps) {
 
   return (
     <section
-      className="rounded-md border border-slate-200 bg-white"
+      className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-sm"
       aria-label="Pending FCFS queue"
     >
-      <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+      <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-5 py-3.5">
         <div>
           <h2 className="text-sm font-semibold text-slate-900">
             Pending FCFS queue ({requests.length})
@@ -30,7 +30,7 @@ export function PendingQueue({ requests, servedFlashes }: PendingQueueProps) {
 
       {servedFlashes.length > 0 ? (
         <div
-          className="animate-served-flash border-b border-amber-200 bg-amber-50 px-5 py-2 text-xs text-amber-900"
+          className="animate-served-flash border-b border-amber-200 bg-amber-50 px-5 py-2.5 text-xs font-medium text-amber-900"
           data-testid="served-flash"
         >
           Served recently:{" "}
@@ -46,7 +46,7 @@ export function PendingQueue({ requests, servedFlashes }: PendingQueueProps) {
       ) : null}
 
       {requests.length === 0 ? (
-        <div className="px-5 py-6 text-sm text-slate-500">
+        <div className="px-5 py-7 text-center text-sm text-slate-500">
           No pending unit requests.
         </div>
       ) : (
@@ -55,7 +55,7 @@ export function PendingQueue({ requests, servedFlashes }: PendingQueueProps) {
             className="w-full text-left text-sm"
             data-testid="pending-table"
           >
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+            <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="px-4 py-2.5">Req #</th>
                 <th className="px-4 py-2.5">Incident</th>
@@ -69,25 +69,29 @@ export function PendingQueue({ requests, servedFlashes }: PendingQueueProps) {
               {requests.map((req) => (
                 <tr
                   key={req.id}
-                  className={flashedIds.has(req.id) ? "animate-served-flash" : ""}
+                  className={
+                    flashedIds.has(req.id)
+                      ? "animate-served-flash"
+                      : "transition-colors hover:bg-slate-50/80"
+                  }
                 >
-                  <td className="tabular-nums font-mono px-4 py-2 text-slate-900">
+                  <td className="tabular-nums font-mono px-4 py-2.5 font-medium text-slate-900">
                     {req.id}
                   </td>
-                  <td className="tabular-nums font-mono px-4 py-2 text-slate-700">
+                  <td className="tabular-nums font-mono px-4 py-2.5 text-slate-700">
                     {req.incident_id}
                   </td>
-                  <td className="px-4 py-2 text-slate-700">
+                  <td className="px-4 py-2.5 text-slate-700">
                     {req.kind}
                     {req.capability ? ` [${req.capability}]` : ""}
                   </td>
-                  <td className="tabular-nums px-4 py-2 font-medium text-amber-800">
+                  <td className="tabular-nums px-4 py-2.5 font-semibold text-amber-800">
                     {req.count_remaining}
                   </td>
-                  <td className="tabular-nums px-4 py-2 text-slate-600">
+                  <td className="tabular-nums px-4 py-2.5 text-slate-600">
                     {req.max_radius_km} km
                   </td>
-                  <td className="tabular-nums font-mono px-4 py-2 text-xs text-slate-500">
+                  <td className="tabular-nums font-mono px-4 py-2.5 text-xs text-slate-500">
                     {req.created_at}
                   </td>
                 </tr>
