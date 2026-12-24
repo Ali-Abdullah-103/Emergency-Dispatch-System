@@ -24,18 +24,17 @@ interface MapViewProps {
   incidents: IncidentRecord[];
 }
 
-const CENTER: LatLng = [33.685, 73.05];
+const CENTER: LatLng = [33.7, 73.05];
 
 const TILE_URLS = {
-  clean: {
-    url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-    attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-  },
   osm: {
     url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
     attribution:
       '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  },
+  streets: {
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Tiles &copy; Esri &mdash; OpenStreetMap contributors",
   },
 } as const;
 
@@ -250,7 +249,7 @@ export function MapView({ units, hospitals, incidents }: MapViewProps) {
   const [speed, setSpeed] = useState<number>(1);
   const [paused, setPaused] = useState<boolean>(false);
   const [useRoadRouting, setUseRoadRouting] = useState<boolean>(true);
-  const [tileStyle, setTileStyle] = useState<"clean" | "osm">("clean");
+  const [tileStyle, setTileStyle] = useState<"osm" | "streets">("osm");
   const [replayToken, setReplayToken] = useState<number>(0);
   const [focusTarget, setFocusTarget] = useState<LatLng | null>(null);
 
@@ -377,17 +376,6 @@ export function MapView({ units, hospitals, incidents }: MapViewProps) {
             >
               <button
                 type="button"
-                onClick={() => setTileStyle("clean")}
-                className={`rounded-md px-2 py-1 font-medium transition-colors ${
-                  tileStyle === "clean"
-                    ? "bg-white text-brand-700 shadow-2xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Clean
-              </button>
-              <button
-                type="button"
                 onClick={() => setTileStyle("osm")}
                 className={`rounded-md px-2 py-1 font-medium transition-colors ${
                   tileStyle === "osm"
@@ -397,6 +385,17 @@ export function MapView({ units, hospitals, incidents }: MapViewProps) {
               >
                 OSM
               </button>
+              <button
+                type="button"
+                onClick={() => setTileStyle("streets")}
+                className={`rounded-md px-2 py-1 font-medium transition-colors ${
+                  tileStyle === "streets"
+                    ? "bg-white text-brand-700 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Streets
+              </button>
             </div>
           </div>
         </div>
@@ -405,7 +404,7 @@ export function MapView({ units, hospitals, incidents }: MapViewProps) {
         <div className="h-[540px] w-full">
           <MapContainer
             center={CENTER}
-            zoom={12}
+            zoom={13}
             className="h-full w-full"
             scrollWheelZoom
           >
